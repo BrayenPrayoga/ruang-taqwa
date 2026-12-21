@@ -259,8 +259,6 @@ export default function UserProfile() {
     try {
       const res = await fetch('/api/telegram/test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chatId: telegramChatId }),
       });
       const data = await res.json();
       if (!res.ok || !data?.ok) {
@@ -402,9 +400,9 @@ export default function UserProfile() {
         {user?.isGuest && (
           <button
             onClick={() => router.push('/auth/login?next=/user')}
-            className='w-full rounded-2xl bg-indigo-600 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-indigo-700'
+            className='w-full py-4 bg-[#1e3a8a] text-white font-bold rounded-2xl shadow-md hover:bg-blue-800 transition-all flex items-center justify-center gap-2'
           >
-            Masuk atau buat akun untuk menyimpan data
+            Masuk
           </button>
         )}
 

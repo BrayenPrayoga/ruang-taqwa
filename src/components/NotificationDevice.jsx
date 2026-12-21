@@ -87,5 +87,5 @@ export default function NotificationDeviceButton({ city }) {
     } catch (error) { setMessage(error.message || 'Notifikasi belum dapat dinonaktifkan.'); }
     finally { setBusy(false); }
   };
-  return <div className='space-y-2'><button type='button' onClick={enabled ? disable : enable} disabled={busy} className='min-h-14 w-full rounded-2xl border border-indigo-200 bg-white px-4 py-4 text-sm font-bold text-indigo-700 disabled:opacity-50 dark:bg-slate-900 dark:text-indigo-300'>{busy ? 'Memproses...' : enabled ? 'Nonaktifkan notifikasi perangkat' : 'Aktifkan notifikasi perangkat'}</button>{message && <p role='status' className='text-xs text-slate-600 dark:text-slate-300'>{message}</p>}</div>;
+  return <div className='space-y-2'><button type='button' onClick={enabled ? disable : enable} disabled={busy} className={`min-h-14 w-full rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-md transition-colors disabled:cursor-wait disabled:opacity-50 ${enabled ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}>{busy ? 'Memproses...' : enabled ? 'Nonaktifkan notifikasi perangkat' : 'Aktifkan notifikasi perangkat'}</button>{message && <p role='status' className='text-xs text-slate-600 dark:text-slate-300'>{message}</p>}</div>;
 }
