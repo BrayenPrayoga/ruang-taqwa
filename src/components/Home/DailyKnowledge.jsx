@@ -12,7 +12,7 @@ const DailyKnowledge = ({ hijriDay, dailyTopic }) => {
 
   return (
     <div
-      onClick={() => router.push(`/study/${hijriDay}`)}
+      onClick={() => router.push(`/study/${hijriDay || dailyTopic?.day || 1}`)}
       className='bg-white dark:bg-slate-900 rounded-[2rem] p-5 md:p-6 lg:p-6 group shadow-sm border border-slate-100 dark:border-slate-800 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg cursor-pointer flex items-center justify-between h-full'
     >
       <div>

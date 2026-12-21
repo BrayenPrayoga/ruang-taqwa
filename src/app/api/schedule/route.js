@@ -2,92 +2,37 @@ import { NextResponse } from 'next/server';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 
-// Plugin ini wajib agar bisa membaca format tanggal DD-MM-YYYY dari API Aladhan
 dayjs.extend(customParseFormat);
 
-/**
- * GET Handler untuk mengambil jadwal sholat dari API Aladhan
- * @param {Request} request
- * @returns {NextResponse} JSON jadwal
- */
 export async function GET(request) {
-  // Mengambil parameter query (misal: ?city=Jakarta) di App Router
-  const { searchParams } = new URL(request.url);
-  const city = searchParams.get('city') || 'Jakarta';
-  const country = 'Indonesia';
-
-  // ─── KONFIGURASI TAHUN & TANGGAL ───
-  const currentYear = 2026;
-  const startDate = dayjs(`${currentYear}-02-19`);
-  const daysTarget = 30;
+  const params = new URL(request.url).searchParams;
+  const city = (params.get('city') || 'Jakarta').trim();
+  const defaultDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const date = params.get('date') || defaultDate;
+  const start = dayjs(date, 'YYYY-MM-DD', true);
+  if (!city || city.length > 100 || !start.isValid()) return NextResponse.json({ error: 'Kota atau tanggal tidak valid.' }, { status: 400 });
 
   try {
-    const month1 = 2; // Februari
-    const month2 = 3; // Maret
-
-    // Fetch Data Bulan Februari & Maret 2026
-    const res1 = await fetch(
-      `http://api.aladhan.com/v1/calendarByCity/${currentYear}/${month1}?city=${city}&country=${country}&method=20`,
-    );
-    const res2 = await fetch(
-      `http://api.aladhan.com/v1/calendarByCity/${currentYear}/${month2}?city=${city}&country=${country}&method=20`,
-    );
-
-    if (!res1.ok || !res2.ok) {
-      throw new Error('Gagal mengambil data dari API Aladhan');
-    }
-
-    const data1 = await res1.json();
-    const data2 = await res2.json();
-
-    const rawData = [...data1.data, ...data2.data];
-
-    // ─── FILTERING LOGIC ───
-    const schedule = [];
-    let count = 0;
-
-    for (const item of rawData) {
-      if (count >= daysTarget) break;
-
-      const itemDate = dayjs(item.date.gregorian.date, 'DD-MM-YYYY');
-
-      if (
-        itemDate.isSame(startDate, 'day') ||
-        itemDate.isAfter(startDate, 'day')
-      ) {
-        schedule.push({
-          date: item.date.readable,
-          isoDate: itemDate.toISOString(),
-          hijri: `${item.date.hijri.day} ${item.date.hijri.month.en} ${item.date.hijri.year}`,
-          timings: {
-            // FIX: Gunakan split(' ')[0] untuk membersihkan zona waktu (WIB/WITA/WIT/+08)
-            Imsak: item.timings.Imsak.split(' ')[0],
-            Subuh: item.timings.Fajr.split(' ')[0],
-            Dzuhur: item.timings.Dhuhr.split(' ')[0],
-            Ashar: item.timings.Asr.split(' ')[0],
-            Maghrib: item.timings.Maghrib.split(' ')[0],
-            Isya: item.timings.Isha.split(' ')[0],
-          },
-        });
-        count++;
-      }
-    }
-
-    // ─── RETURN RESPONSE ───
-    return NextResponse.json(
-      {
-        location: city,
-        year: currentYear,
-        info: 'Jadwal Ramadhan 2026 (Mulai 19 Feb)',
-        schedule,
-      },
-      { status: 200 },
-    );
+    const end = start.add(30, 'day');
+    const months = [];
+    for (let month = start.startOf('month'); !month.isAfter(end, 'month'); month = month.add(1, 'month')) months.push(month);
+    const responses = await Promise.all(months.map(async (month) => {
+      const query = new URLSearchParams({ city, country: 'Indonesia', method: '20' });
+      const response = await fetch(`https://api.aladhan.com/v1/calendarByCity/${month.year()}/${month.month() + 1}?${query}`, { next: { revalidate: 3600 } });
+      if (!response.ok) throw new Error(`Penyedia jadwal merespons ${response.status}`);
+      const body = await response.json();
+      if (!Array.isArray(body.data)) throw new Error('Format jadwal tidak valid');
+      return body.data;
+    }));
+    const schedule = responses.flat().map((item) => {
+      const itemDate = dayjs(item.date?.gregorian?.date, 'DD-MM-YYYY', true);
+      if (!itemDate.isValid() || itemDate.isBefore(start, 'day') || itemDate.isAfter(end, 'day')) return null;
+      const time = (value) => typeof value === 'string' ? value.split(' ')[0] : null;
+      return { date: item.date.readable, isoDate: itemDate.format('YYYY-MM-DD'), hijri: `${item.date.hijri.day} ${item.date.hijri.month.en} ${item.date.hijri.year}`, timings: { Imsak: time(item.timings?.Imsak), Subuh: time(item.timings?.Fajr), Dzuhur: time(item.timings?.Dhuhr), Ashar: time(item.timings?.Asr), Maghrib: time(item.timings?.Maghrib), Isya: time(item.timings?.Isha) } };
+    }).filter(Boolean).sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+    return NextResponse.json({ location: city, schedule });
   } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: 'Gagal memuat jadwal sholat' },
-      { status: 500 },
-    );
+    console.error('Gagal memuat jadwal:', error.message);
+    return NextResponse.json({ error: 'Jadwal salat belum tersedia. Coba lagi sebentar.' }, { status: 502 });
   }
 }

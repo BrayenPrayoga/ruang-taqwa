@@ -42,7 +42,7 @@ const isTelegramForwardable = (notif, now, currentHijriDay) => {
  *
  * @returns {{ notifications: array, hasUnreadNotif: boolean, markAsRead: Function }}
  */
-const useNotifications = (mounted, hijriDay, prayerTimes, currentTime) => {
+const useNotifications = (mounted, hijriDay, prayerTimes, currentTime, ramadhanStatus) => {
   const [notifications, setNotifications] = useState([]);
   const [hasUnreadNotif, setHasUnreadNotif] = useState(false);
 
@@ -50,7 +50,7 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime) => {
     if (!mounted) return;
 
     const dayNum = isNaN(hijriDay) ? 0 : hijriDay;
-    const baseNotifs = getNotificationForDay(dayNum);
+    const baseNotifs = ramadhanStatus === 'active' || ramadhanStatus === 'before' ? getNotificationForDay(dayNum) : [];
     let dynamicNotifs = [];
 
     if (prayerTimes) {
@@ -83,7 +83,7 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime) => {
     }
 
     setNotifications([...dynamicNotifs.reverse(), ...baseNotifs]);
-  }, [mounted, prayerTimes, currentTime.hour(), currentTime.minute(), hijriDay]);
+  }, [mounted, prayerTimes, currentTime.hour(), currentTime.minute(), hijriDay, ramadhanStatus]);
 
   // Cek apakah ada notif baru yang belum dibaca
   useEffect(() => {

@@ -1,6 +1,7 @@
 'use client';
 
 import dayjs from 'dayjs';
+import useRamadhanSettings from '@/hooks/useRamadhanSettings';
 
 /**
  * useHijriDate — menghitung tanggal Hijriah berdasarkan kalender Islam Umal Qura.
@@ -9,10 +10,10 @@ import dayjs from 'dayjs';
  * @returns {{ hijriDate: string, hijriDay: number }}
  */
 const useHijriDate = () => {
+  const { settings, loading } = useRamadhanSettings();
   const getHijriDate = () => {
     try {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
+      const today = new Date();
 
       const formatter = new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', {
         day: 'numeric',
@@ -21,7 +22,7 @@ const useHijriDate = () => {
         timeZone: 'Asia/Jakarta',
       });
 
-      const parts = formatter.formatToParts(yesterday);
+      const parts = formatter.formatToParts(today);
       const day = parts.find((p) => p.type === 'day')?.value || '';
       const month = parts.find((p) => p.type === 'month')?.value || '';
       const year = parts.find((p) => p.type === 'year')?.value || '';
@@ -34,9 +35,11 @@ const useHijriDate = () => {
   };
 
   const hijriDate = getHijriDate();
-  const hijriDay = parseInt(hijriDate.split(' ')[0], 10);
+  const day = dayjs().startOf('day').diff(dayjs(settings.start_date).startOf('day'), 'day') + 1;
+  const hijriDay = !loading && day >= 1 && day <= Number(settings.total_days) ? day : 0;
+  const ramadhanStatus = loading ? 'loading' : day < 1 ? 'before' : day > Number(settings.total_days) ? 'after' : 'active';
 
-  return { hijriDate, hijriDay };
+  return { hijriDate, hijriDay, ramadhanStatus };
 };
 
 export default useHijriDate;

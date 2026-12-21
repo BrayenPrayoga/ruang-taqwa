@@ -3,8 +3,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import localforage from '@/lib/featureStorage';
 import dayjs from 'dayjs';
+import useRamadhanSettings from '@/hooks/useRamadhanSettings';
 
 export function useHaidData() {
+  const { settings } = useRamadhanSettings();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -102,8 +104,8 @@ export function useHaidData() {
     if (!startDate) return 0;
 
     // Rentang Ramadhan
-    const ramadhanStart = dayjs('2026-02-19');
-    const ramadhanEnd = dayjs('2026-03-20');
+    const ramadhanStart = dayjs(settings.start_date);
+    const ramadhanEnd = ramadhanStart.add(Number(settings.total_days) - 1, 'day');
     const start = dayjs(startDate).startOf('day');
     const end = endDate ? dayjs(endDate).endOf('day') : dayjs().endOf('day');
 
@@ -122,7 +124,7 @@ export function useHaidData() {
       }
     }
     return qadha;
-  }, []);
+  }, [settings.start_date, settings.total_days]);
 
   const totalMissedFasting = useMemo(() => {
     return logs.reduce(

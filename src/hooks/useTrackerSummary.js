@@ -3,8 +3,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import localforage from '@/lib/featureStorage';
 import dayjs from 'dayjs';
+import useRamadhanSettings from '@/hooks/useRamadhanSettings';
 
 export default function useTrackerSummary() {
+  const { settings, loading: settingsLoading } = useRamadhanSettings();
   const [summary, setSummary] = useState({
     totalDays: 0,
     puasaCompleted: 0,
@@ -18,6 +20,7 @@ export default function useTrackerSummary() {
   const [loading, setLoading] = useState(true);
 
   const fetchTrackerSummary = useCallback(async () => {
+    if (settingsLoading) return;
     setLoading(true);
     try {
       const trackerData = (await localforage.getItem('ramadhan_tracker')) || {};
@@ -25,8 +28,8 @@ export default function useTrackerSummary() {
       const haidLogs = (await localforage.getItem('haid_logs')) || [];
 
       const today = dayjs();
-      const ramadhanStart = dayjs('2026-02-19');
-      const ramadhanEnd = dayjs('2026-03-20');
+      const ramadhanStart = dayjs(settings.start_date);
+      const ramadhanEnd = ramadhanStart.add(Number(settings.total_days) - 1, 'day');
 
       let haidMissedFasts = 0;
       haidLogs.forEach((log) => {
@@ -68,7 +71,7 @@ export default function useTrackerSummary() {
         }
       }
 
-      Object.values(trackerData).forEach((day) => {
+      Object.entries(trackerData).filter(([date]) => !dayjs(date).isBefore(ramadhanStart, 'day') && !dayjs(date).isAfter(ramadhanEnd, 'day')).forEach(([, day]) => {
         if (day.is_puasa) puasaCompleted++;
         if (day.tarawih) tarawihCompleted++;
         if (day.quran) quranCompleted++;
@@ -122,7 +125,7 @@ export default function useTrackerSummary() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [settings.start_date, settings.total_days, settingsLoading]);
 
   useEffect(() => {
     fetchTrackerSummary();

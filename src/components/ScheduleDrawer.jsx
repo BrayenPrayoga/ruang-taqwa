@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MapPin,
@@ -79,6 +79,7 @@ export default function ScheduleDrawer({ isOpen, onClose, onUpdate }) {
   const [todaySchedule, setTodaySchedule] = useState(null);
   const [upcomingSchedules, setUpcomingSchedules] = useState([]);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(true);
+  const scheduleRequest = useRef(0);
   const [currentTime, setCurrentTime] = useState(dayjs());
 
   useEffect(() => {
@@ -100,16 +101,21 @@ export default function ScheduleDrawer({ isOpen, onClose, onUpdate }) {
   }, [isOpen, user]);
 
   const fetchSchedule = async (city) => {
+    const requestId = ++scheduleRequest.current;
     setIsLoadingSchedule(true);
+    setTodaySchedule(null);
+    setUpcomingSchedules([]);
     try {
-      const res = await fetch(`/api/schedule?city=${encodeURIComponent(city)}`);
+      const res = await fetch(`/api/schedule?city=${encodeURIComponent(city)}&date=${dayjs().format('YYYY-MM-DD')}`);
+      if (!res.ok) throw new Error('Jadwal tidak tersedia');
       const data = await res.json();
+      if (requestId !== scheduleRequest.current) return;
       const now = dayjs();
 
       const todayData = data?.schedule?.find((item) =>
         dayjs(item.isoDate).isSame(now, 'day'),
       );
-      if (todayData) setTodaySchedule(todayData.timings);
+      setTodaySchedule(todayData?.timings || null);
 
       const futureData =
         data?.schedule
@@ -120,7 +126,7 @@ export default function ScheduleDrawer({ isOpen, onClose, onUpdate }) {
     } catch (error) {
       console.error('Gagal memuat jadwal untuk laci:', error);
     } finally {
-      setIsLoadingSchedule(false);
+      if (requestId === scheduleRequest.current) setIsLoadingSchedule(false);
     }
   };
 

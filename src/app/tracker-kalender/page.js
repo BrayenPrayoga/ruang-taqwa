@@ -8,13 +8,10 @@ import { ArrowLeft, Target, Plus, X, Trash2, Check } from 'lucide-react';
 import localforage from '@/lib/featureStorage';
 import { motion, AnimatePresence } from 'framer-motion';
 import ConfirmDialog from '@/components/UI/ConfirmDialog';
+import useRamadhanSettings from '@/hooks/useRamadhanSettings';
 
 dayjs.locale('id');
 
-const CURRENT_YEAR = dayjs().year();
-const RAMADHAN_START = dayjs(`${CURRENT_YEAR}-02-19`);
-const RAMADHAN_END = dayjs(`${CURRENT_YEAR}-03-21`);
-const RAMADHAN_DAYS = 30;
 
 const TRACKER_KEYS = [
   'is_puasa',
@@ -40,10 +37,6 @@ const TRACKER_LABELS = {
   sedekah: 'Sedekah',
 };
 
-const RAMADHAN_DATES = Array.from({ length: RAMADHAN_DAYS }, (_, i) =>
-  RAMADHAN_START.add(i, 'day'),
-);
-
 const getProgressColor = (percent) => {
   if (percent === 0)
     return 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500';
@@ -66,6 +59,10 @@ const getBarColor = (percent) => {
 
 export default function TrackerKalender() {
   const router = useRouter();
+  const { settings: ramadhan, loading: ramadhanLoading } = useRamadhanSettings();
+  const RAMADHAN_START = dayjs(ramadhan.start_date);
+  const RAMADHAN_DATES = Array.from({ length: Number(ramadhan.total_days) }, (_, i) => RAMADHAN_START.add(i, 'day'));
+  const RAMADHAN_END = RAMADHAN_START.add(Number(ramadhan.total_days) - 1, 'day');
   const [allData, setAllData] = useState({});
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(
@@ -177,7 +174,7 @@ export default function TrackerKalender() {
   const totalDaysPassed = RAMADHAN_DATES.filter(
     (d) => !d.isAfter(dayjs(), 'day'),
   ).length;
-  const totalCompleted = Object.values(allData).reduce((acc, row) => {
+  const totalCompleted = Object.entries(allData).filter(([date]) => !dayjs(date).isBefore(RAMADHAN_START, 'day') && !dayjs(date).isAfter(RAMADHAN_END, 'day')).reduce((acc, [, row]) => {
     const dComp = TRACKER_KEYS.reduce((a, k) => a + (row[k] ? 1 : 0), 0);
     const cComp = customHabits.reduce(
       (a, h) => a + (row.custom_progress?.[h.id] ? 1 : 0),
@@ -222,7 +219,7 @@ export default function TrackerKalender() {
               Kalender Ramadhan
             </h1>
             <p className='text-xs md:text-sm text-slate-400 dark:text-slate-500'>
-              19 Februari – 21 Maret {CURRENT_YEAR} · 30 Hari
+              {ramadhanLoading ? 'Memuat periode Ramadan...' : `${RAMADHAN_START.format('D MMMM YYYY')} – ${RAMADHAN_END.format('D MMMM YYYY')} · ${ramadhan.total_days} Hari`}
             </p>
           </div>
         </header>
@@ -256,7 +253,7 @@ export default function TrackerKalender() {
             <div className='bg-white dark:bg-slate-900 rounded-[2rem] p-5 md:p-8 shadow-sm border border-slate-100 dark:border-slate-800 flex-1'>
               <div className='mb-4 md:mb-6'>
                 <h2 className='font-bold text-slate-800 dark:text-slate-100 text-base md:text-lg'>
-                  30 Hari Ramadhan 1447 H
+                  {ramadhan.total_days} Hari Ramadhan {ramadhan.hijri_year} H
                 </h2>
                 <p className='text-xs md:text-sm text-slate-400 dark:text-slate-500 mt-0.5'>
                   Ketuk tanggal untuk lihat detail ibadah

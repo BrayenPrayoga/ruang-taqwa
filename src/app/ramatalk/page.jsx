@@ -19,6 +19,7 @@ import {
 import Link from 'next/link';
 import useUser from '@/hooks/useUser';
 import { getSupabaseBrowser } from '@/lib/supabase/client';
+import useRamadhanSettings from '@/hooks/useRamadhanSettings';
 
 dayjs.locale('id');
 
@@ -55,6 +56,7 @@ function RamatalkContent() {
   const [quotaNow, setQuotaNow] = useState(Date.now());
   const messagesEndRef = useRef(null);
   const { user } = useUser();
+  const { settings: ramadhanSettings, loading: ramadhanLoading } = useRamadhanSettings();
 
   useEffect(() => {
     const mode = searchParams.get('mode');
@@ -147,9 +149,9 @@ function RamatalkContent() {
           : currentHour < 18
             ? 'Sore'
             : 'Malam';
-    const ramadhanStart = dayjs('2026-02-19');
-    const dayDiff = now.diff(ramadhanStart, 'day') + 1;
-    const currentDay = dayDiff >= 1 && dayDiff <= 30 ? dayDiff : 0;
+    const ramadhanStart = dayjs(ramadhanSettings.start_date).startOf('day');
+    const dayDiff = now.startOf('day').diff(ramadhanStart, 'day') + 1;
+    const currentDay = !ramadhanLoading && dayDiff >= 1 && dayDiff <= Number(ramadhanSettings.total_days) ? dayDiff : 0;
 
     try {
       const res = await fetch('/api/ramatalk', {

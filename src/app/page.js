@@ -53,7 +53,7 @@ export default function MyRamadhanHome() {
   const cloudKnowledge = usePublicContent('daily_knowledge');
   const [isSpinning, setIsSpinning] = useState(false);
 
-  const { hijriDate, hijriDay } = useHijriDate();
+  const { hijriDate, hijriDay, ramadhanStatus } = useHijriDate();
   const { prayerTimes, userCity, fetchPrayerTimes } = usePrayerTimes();
   const { taskProgress, fetchTrackerSummary } = useTrackerSummary(user, true);
   const { notifications, hasUnreadNotif, markAsRead } = useNotifications(
@@ -61,6 +61,7 @@ export default function MyRamadhanHome() {
     hijriDay,
     prayerTimes,
     currentTime,
+    ramadhanStatus,
   );
 
   const hero = useHeroMode(prayerTimes, currentTime);

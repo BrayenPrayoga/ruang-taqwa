@@ -18,11 +18,9 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import { useRouter } from 'next/navigation'; // Diubah jadi next/navigation agar aman di App Router
 import localforage from '@/lib/featureStorage';
+import useRamadhanSettings from '@/hooks/useRamadhanSettings';
 
 dayjs.locale('id');
-
-const CURRENT_YEAR = dayjs().year();
-const RAMADHAN_START = dayjs(`${CURRENT_YEAR}-02-19`);
 
 const items = [
   {
@@ -91,6 +89,7 @@ const items = [
 ];
 
 export default function TrackerDrawer({ isOpen, onClose, onUpdate }) {
+  const { settings: ramadhan, loading: ramadhanLoading } = useRamadhanSettings();
   const router = useRouter();
 
   const [trackerData, setTrackerData] = useState({});
@@ -201,8 +200,8 @@ export default function TrackerDrawer({ isOpen, onClose, onUpdate }) {
                 <p className='text-xs text-slate-400 dark:text-slate-500 capitalize'>
                   {(() => {
                     const today = dayjs();
-                    const ramadhanDay = today.diff(RAMADHAN_START, 'day') + 1;
-                    if (ramadhanDay > 0 && ramadhanDay <= 30)
+                    const ramadhanDay = today.startOf('day').diff(dayjs(ramadhan.start_date).startOf('day'), 'day') + 1;
+                    if (!ramadhanLoading && ramadhanDay > 0 && ramadhanDay <= Number(ramadhan.total_days))
                       return `${ramadhanDay} Ramadhan, ${today.format('DD-MM-YYYY')}`;
                     return today.format('dddd, DD MM YYYY');
                   })()}
