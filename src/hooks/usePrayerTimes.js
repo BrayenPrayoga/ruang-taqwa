@@ -1,16 +1,17 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import localforage from 'localforage';
+import useUser from '@/hooks/useUser';
 
 export default function usePrayerTimes() {
   const [prayerTimes, setPrayerTimes] = useState(null);
   const [userCity, setUserCity] = useState('Jakarta');
+  const { user } = useUser();
 
   const fetchPrayerTimes = useCallback(async () => {
     try {
-      const profile = await localforage.getItem('user_profile');
-      const city = profile?.location || 'Jakarta';
+      if (!user) return;
+      const city = user.location || 'Jakarta';
       setUserCity(city);
 
       const res = await fetch(`/api/schedule?city=${encodeURIComponent(city)}`);
@@ -23,7 +24,7 @@ export default function usePrayerTimes() {
     } catch (error) {
       console.error('Gagal memuat jadwal sholat:', error);
     }
-  }, []);
+  }, [user?.id, user?.isGuest, user?.location]);
 
   useEffect(() => {
     fetchPrayerTimes();

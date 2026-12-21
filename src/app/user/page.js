@@ -46,7 +46,7 @@ const DRAWERS = {
 
 export default function UserProfile() {
   const router = useRouter();
-  const { user, loading } = useUser();
+  const { user, loading, error: userError, refetchUser } = useUser();
   const aboutContent = usePublicContent('about');
   const privacyContent = usePublicContent('privacy');
   const faqContent = usePublicContent('faq');
@@ -166,19 +166,23 @@ export default function UserProfile() {
         location: editLocation,
         avatar,
       };
-      await localforage.setItem('user_profile', updatedUser);
       const supabase = getSupabaseBrowser();
-      if (supabase && user?.id && !user?.isGuest) {
-        const { error } = await supabase
+      const sessionResult = supabase ? await supabase.auth.getSession() : null;
+      if (sessionResult?.error) throw sessionResult.error;
+      const account = sessionResult?.data?.session?.user;
+      if (account && account.id === user?.id && !user?.isGuest) {
+        const { data, error } = await supabase
           .from('profiles')
           .update({ name: editName, city: editLocation, avatar_url: avatar })
-          .eq('id', user.id);
-        if (error) throw error;
-      }
+          .eq('id', user.id).select('id').maybeSingle();
+        if (error || !data) throw error || new Error('Profil akun tidak ditemukan.');
+      } else if (!account && user?.isGuest) await localforage.setItem('user_profile', updatedUser);
+      else throw new Error('Status akun belum tersedia. Coba lagi.');
       window.dispatchEvent(new Event('user_profile_updated'));
       closeDrawer();
     } catch (error) {
       console.error(error);
+      throw error;
     } finally {
       setIsSaving(false);
     }
@@ -317,6 +321,12 @@ export default function UserProfile() {
 
   // Function untuk menghapus semua data aplikasi
   const executeResetData = async () => {
+    const supabase = getSupabaseBrowser();
+    if (supabase) {
+      const { data, error } = await supabase.auth.getSession();
+      if (error || data.session) return;
+    }
+    if (!user?.isGuest) return;
     await localforage.clear();
     window.location.href = '/';
   };
@@ -344,6 +354,8 @@ export default function UserProfile() {
       </div>
     );
   }
+
+  if (!user) return <div className='p-8 text-center'><p role='alert'>{userError || 'Profil belum tersedia.'}</p><button onClick={refetchUser} className='mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-white'>Coba lagi</button></div>;
 
   return (
     <div className='min-h-screen bg-[#F6F9FC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-24 transition-colors duration-300'>
@@ -393,6 +405,7 @@ export default function UserProfile() {
         <div className='flex flex-col md:grid md:grid-cols-2 gap-6 items-start'>
           <div className='space-y-6 w-full order-1'>
             <PreferensiMenuSection
+              isGuest={user.isGuest}
               theme={theme}
               isTelegramConnected={Boolean(telegramChatId.trim())}
               onOpenTelegram={() => setActiveDrawer(DRAWERS.TELEGRAM)}

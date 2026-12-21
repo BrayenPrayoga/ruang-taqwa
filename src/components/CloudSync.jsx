@@ -44,17 +44,25 @@ export default function CloudSync() {
     const supabase = getSupabaseBrowser();
     if (!supabase) return undefined;
     let activeUser = null;
+    let transition = Promise.resolve();
+    const enqueue = (work) => {
+      transition = transition.then(work).catch((error) => {
+        console.error('Gagal menyiapkan data perangkat:', error);
+        setStorageError(true);
+      });
+    };
 
     const backup = async (user) => {
       if (!user) return;
       const keys = await localforage.keys();
-      const rows = await Promise.all(keys.filter((key) => !META_KEYS.has(key) && key !== 'journal_entries' && !isAccountFeatureKey(key)).map(async (key) => ({
+      const rows = await Promise.all(keys.filter((key) => !META_KEYS.has(key) && key !== 'journal_entries' && key !== 'user_profile' && !isAccountFeatureKey(key)).map(async (key) => ({
         user_id: user.id, key, value: await localforage.getItem(key), updated_at: new Date().toISOString(),
       })));
       if (rows.length) await supabase.from('user_data').upsert(rows, { onConflict: 'user_id,key' });
     };
 
     const enterAccount = async (user) => {
+      if (activeUser?.id === user.id) return;
       const previousUserId = await localforage.getItem(ACTIVE_USER);
       if (previousUserId !== user.id) {
         // Tidak pernah memindahkan data tamu ke akun yang baru masuk.
@@ -63,7 +71,7 @@ export default function CloudSync() {
       }
       const { data: cloudRows } = await supabase.from('user_data').select('key,value').eq('user_id', user.id);
       if (cloudRows?.length) {
-        await Promise.all(cloudRows.filter(({ key }) => key !== 'journal_entries' && !isAccountFeatureKey(key)).map(({ key, value }) => localforage.setItem(key, value)));
+        await Promise.all(cloudRows.filter(({ key }) => key !== 'journal_entries' && key !== 'user_profile' && !isAccountFeatureKey(key)).map(({ key, value }) => localforage.setItem(key, value)));
       }
       await localforage.setItem(ACTIVE_USER, user.id);
       activeUser = user;
@@ -79,15 +87,14 @@ export default function CloudSync() {
       window.dispatchEvent(new Event('user_profile_updated'));
     };
 
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (user) await enterAccount(user);
-    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       // Callback Supabase memegang lock internal Auth. Jangan await query
       // Supabase/localForage di dalamnya karena dapat membuat sign-in deadlock.
       setTimeout(() => {
-        if (session?.user) enterAccount(session.user);
-        else if (event === 'SIGNED_OUT') leaveAccount();
+        if (session?.user) enqueue(() => enterAccount(session.user));
+        else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') enqueue(async () => {
+          if (activeUser || await localforage.getItem(ACTIVE_USER)) await leaveAccount();
+        });
       }, 0);
     });
     const onPageHide = () => { backup(activeUser); };

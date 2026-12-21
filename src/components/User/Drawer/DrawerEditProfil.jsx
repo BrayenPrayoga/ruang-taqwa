@@ -45,9 +45,6 @@ const DrawerEditProfil = ({
       await onSaveProfile();
       setAlertMsg({ type: 'success', text: 'Profil berhasil diperbarui!' });
 
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
     } catch (error) {
       setAlertMsg({
         type: 'error',

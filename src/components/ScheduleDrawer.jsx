@@ -17,6 +17,7 @@ import {
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import localforage from 'localforage';
+import { getSupabaseBrowser } from '@/lib/supabase/client';
 
 import useUser from '@/hooks/useUser';
 import { CITIES } from '@/data/cities';
@@ -132,14 +133,22 @@ export default function ScheduleDrawer({ isOpen, onClose, onUpdate }) {
    */
   const handleCitySelect = async (city) => {
     setIsSaving(true);
-    setSelectedCity(city);
-    fetchSchedule(city);
-
     try {
-      const currentUser = (await localforage.getItem('user_profile')) || {};
+      const db = getSupabaseBrowser();
+      const sessionResult = db ? await db.auth.getSession() : null;
+      if (sessionResult?.error) throw sessionResult.error;
+      const account = sessionResult?.data?.session?.user;
+      if (account) {
+        const { data, error } = await db.from('profiles').update({ city }).eq('id', account.id).select('id').maybeSingle();
+        if (error || !data) throw error || new Error('Profil akun tidak ditemukan.');
+      } else {
+        const currentUser = (await localforage.getItem('user_profile')) || {};
+        if (currentUser.isGuest === false) throw new Error('Data tamu belum siap. Coba lagi.');
+        await localforage.setItem('user_profile', { ...currentUser, name: currentUser.name || 'Sahabat', location: city, isGuest: true });
+      }
 
-      const updatedUser = { ...currentUser, location: city };
-      await localforage.setItem('user_profile', updatedUser);
+      setSelectedCity(city);
+      fetchSchedule(city);
 
       window.dispatchEvent(new Event('user_profile_updated'));
 
@@ -150,6 +159,7 @@ export default function ScheduleDrawer({ isOpen, onClose, onUpdate }) {
       }, 300);
     } catch (error) {
       console.error('Gagal update lokasi:', error);
+      window.alert('Lokasi belum tersimpan. Periksa koneksi dan coba lagi.');
       setIsSaving(false);
     }
   };

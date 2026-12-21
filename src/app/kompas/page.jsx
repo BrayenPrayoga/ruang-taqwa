@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, MapPin, Navigation, RefreshCw } from 'lucide-react';
-import localforage from 'localforage';
+import useUser from '@/hooks/useUser';
 
 // ─── Kalkulasi Arah Kiblat (Presisi Tinggi) ───────────────────────────────
 function calcQibla(lat, lng) {
@@ -140,6 +140,7 @@ function QiblaNeedle({ qiblaBearing, headingDeg }) {
 
 export default function KompasPage() {
   const router = useRouter();
+  const { user } = useUser();
 
   const [heading, setHeading] = useState(0);
   const prevHeadingRef = useRef(0);
@@ -157,9 +158,8 @@ export default function KompasPage() {
   }, []);
 
   useEffect(() => {
-    const loadSavedCity = async () => {
-      const profile = (await localforage.getItem('user_profile')) || {};
-      const profileCity = profile?.location || '';
+    const loadSavedCity = () => {
+      const profileCity = user?.location || '';
       setSavedCity(profileCity);
       if (profileCity) {
         setCity(profileCity);
@@ -167,7 +167,7 @@ export default function KompasPage() {
     };
 
     loadSavedCity();
-  }, []);
+  }, [user?.location]);
 
   // ─── LOGIKA SENSOR ORIENTASI LIVE & AKURAT ───
   const handleOrientation = useCallback((e) => {

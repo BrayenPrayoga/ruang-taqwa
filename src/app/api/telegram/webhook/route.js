@@ -28,7 +28,9 @@ export async function POST(request) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: linked ? 'Kode koneksi diterima. Kembali ke Ruang Taqwa dan pilih Cek Status untuk menyelesaikan koneksi.' : 'Kode koneksi tidak ditemukan atau sudah kedaluwarsa. Kembali ke Ruang Taqwa, klik Hubungkan Otomatis, lalu kirim perintah koneksi yang ditampilkan.',
+          text: `🤝Sambungan Telah Terjalin
+                Dengan izin Allah, koneksi awal sudah berhasil diterima.
+                Silakan kembali ke aplikasi MyRamadhan, lalu pilih "Cek Status" untuk memastikan semuanya berjalan lancar.`,
         }),
         cache: 'no-store',
       });

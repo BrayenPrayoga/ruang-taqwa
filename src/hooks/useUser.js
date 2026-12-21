@@ -1,102 +1,59 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import localforage from 'localforage';
 import { getSupabaseBrowser } from '@/lib/supabase/client';
 
-const withTimeout = (promise, fallback, ms = 4000) =>
-  Promise.race([
-    promise,
-    new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
-  ]);
+const withTimeout = (promise, ms = 8000) => Promise.race([
+  promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Pemeriksaan akun memakan waktu terlalu lama.')), ms)),
+]);
 
 export default function useUser() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const sequence = useRef(0);
 
-  const loadUser = async () => {
+  const loadUser = useCallback(async () => {
+    const requestId = ++sequence.current;
     try {
       const supabase = getSupabaseBrowser();
-      if (supabase) {
-        // getSession membaca cookie/storage browser; jauh lebih cepat daripada
-        // getUser yang selalu memverifikasi token ke jaringan.
-        const sessionResult = await withTimeout(
-          supabase.auth.getSession(),
-          { data: { session: null } },
-        );
-        const authUser = sessionResult?.data?.session?.user;
-        if (authUser) {
-          // Jangan menahan seluruh halaman hanya karena profil database lambat.
-          // Identitas dari session sudah cukup untuk langsung merender UI.
-          const sessionUser = {
-            id: authUser.id,
-            email: authUser.email,
-            name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0],
-            avatar: authUser.user_metadata?.avatar_url || null,
-            location: 'Jakarta',
-            role: 'user',
-            isGuest: false,
-          };
-          setUser(sessionUser);
-          setLoading(false);
-          const profileResult = await withTimeout(
-            supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
-            { data: null },
-          );
-          const profile = profileResult?.data;
-          const loggedInUser = {
-            id: authUser.id,
-            email: authUser.email,
-            name: profile?.name || authUser.user_metadata?.full_name || authUser.email?.split('@')[0],
-            avatar: profile?.avatar_url || authUser.user_metadata?.avatar_url || null,
-            location: profile?.city || 'Jakarta',
-            role: profile?.role || 'user',
-            isGuest: false,
-          };
-          await localforage.setItem('user_profile', loggedInUser);
-          setUser(loggedInUser);
-          return;
-        }
+      const sessionResult = supabase ? await withTimeout(supabase.auth.getSession()) : null;
+      if (sessionResult?.error) throw sessionResult.error;
+      const authUser = sessionResult?.data?.session?.user;
+      let nextUser;
+      if (authUser) {
+        const result = await withTimeout(supabase.from('profiles').select('name,city,avatar_url,role').eq('id', authUser.id).maybeSingle());
+        if (result.error) throw result.error;
+        const profile = result.data;
+        nextUser = { id: authUser.id, email: authUser.email, name: profile?.name || authUser.user_metadata?.full_name || authUser.email?.split('@')[0], avatar: profile?.avatar_url || authUser.user_metadata?.avatar_url || null, location: profile?.city || 'Jakarta', role: profile?.role || 'user', isGuest: false };
+      } else {
+        // Jangan menampilkan profil akun terakhir sebagai profil tamu.
+        const localUser = await localforage.getItem('user_profile');
+        nextUser = localUser?.isGuest ? localUser : { name: 'Sahabat', avatar: null, location: 'Bandung', isGuest: true };
       }
-      let localUser = await localforage.getItem('user_profile');
-
-      if (!localUser) {
-        localUser = {
-          name: 'Sahabat',
-          avatar: null,
-          location: 'Bandung',
-          createdAt: new Date().toISOString(),
-          isGuest: true,
-        };
-        await localforage.setItem('user_profile', localUser);
-      }
-
-      setUser(localUser);
-    } catch (error) {
-      console.error('Gagal memuat profil pengguna lokal:', error);
+      if (requestId === sequence.current) { setUser(nextUser); setError(''); }
+    } catch (err) {
+      if (requestId === sequence.current) { setError('Profil belum dapat dimuat. Periksa koneksi dan coba lagi.'); console.error('Gagal memuat profil:', err); }
     } finally {
-      setLoading(false);
+      if (requestId === sequence.current) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadUser();
-
-    const handleProfileUpdate = () => {
-      loadUser();
-    };
-
+    const handleProfileUpdate = () => loadUser();
     window.addEventListener('user_profile_updated', handleProfileUpdate);
     const supabase = getSupabaseBrowser();
-    const { data: authListener } = supabase?.auth.onAuthStateChange(() => {
-      // Hindari memanggil Auth/Supabase kembali saat callback masih memegang lock.
+    const { data: authListener } = supabase?.auth.onAuthStateChange((event) => {
+      if (!['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED'].includes(event)) return;
+      sequence.current++;
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') { setUser(null); setLoading(true); }
       setTimeout(loadUser, 0);
     }) || { data: {} };
-    return () => {
-      window.removeEventListener('user_profile_updated', handleProfileUpdate);
-      authListener?.subscription?.unsubscribe();
-    };
-  }, []);
+    return () => { sequence.current++; window.removeEventListener('user_profile_updated', handleProfileUpdate); authListener?.subscription?.unsubscribe(); };
+  }, [loadUser]);
 
-  return { user, loading, refetchUser: loadUser };
+  return { user, loading, error, refetchUser: loadUser };
 }

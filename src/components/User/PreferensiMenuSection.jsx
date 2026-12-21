@@ -18,6 +18,7 @@ const PreferensiMenuSection = ({
   onOpenTema,
   onOpenData,
   onOpenReset,
+  isGuest,
 }) => (
   <div>
     <p className='text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3 ml-2'>
@@ -79,7 +80,7 @@ const PreferensiMenuSection = ({
       </button>
 
       {/* Reset Data */}
-      <button
+      {isGuest && <button
         onClick={onOpenReset}
         className='w-full flex items-center justify-between p-4 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors group'
       >
@@ -92,7 +93,7 @@ const PreferensiMenuSection = ({
           </span>
         </div>
         <ChevronRight size={16} className='text-rose-300 dark:text-rose-700' />
-      </button>
+      </button>}
     </div>
   </div>
 );

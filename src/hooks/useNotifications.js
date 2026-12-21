@@ -7,7 +7,7 @@ import { getNotificationForDay } from '@/data/notificationsData';
 const TELEGRAM_PRAYER_GRACE_MINUTES = 20;
 
 const isTelegramForwardable = (notif, now, currentHijriDay) => {
-  if (notif?.type !== 'prayer') {
+  if (!notif?.scheduledAt) {
     const notifDay =
       typeof notif?.day === 'number' && !Number.isNaN(notif.day)
         ? notif.day
@@ -83,7 +83,7 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime) => {
     }
 
     setNotifications([...dynamicNotifs.reverse(), ...baseNotifs]);
-  }, [mounted, prayerTimes, currentTime.hour(), hijriDay]);
+  }, [mounted, prayerTimes, currentTime.hour(), currentTime.minute(), hijriDay]);
 
   // Cek apakah ada notif baru yang belum dibaca
   useEffect(() => {
@@ -120,7 +120,6 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime) => {
         if (!notifId || sentSet.has(notifId)) continue;
 
         if (!isTelegramForwardable(notif, now, currentHijriDayNum)) {
-          sentSet.add(notifId);
           continue;
         }
 

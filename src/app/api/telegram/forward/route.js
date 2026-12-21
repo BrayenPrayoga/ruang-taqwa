@@ -22,7 +22,8 @@ export async function POST(request) {
       );
     }
 
-    const text = `*${title}*\n${message}`;
+    const sentAt = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long', timeStyle: 'short' }).format(new Date());
+    const text = `${title}\n${message}\n\nDikirim: ${sentAt} WIB`;
 
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
@@ -30,7 +31,6 @@ export async function POST(request) {
       body: JSON.stringify({
         chat_id: chatId,
         text,
-        parse_mode: 'Markdown',
       }),
       cache: 'no-store',
     });

@@ -19,10 +19,11 @@ const useReaderSettings = (user) => {
         const saved = await localforage.getItem(storageKey);
 
         if (saved) setSettings(saved);
+        setLoaded(true);
       } catch (error) {
         console.error('Error loading reader settings:', error);
+        setLoaded(false);
       }
-      setLoaded(true);
     };
 
     loadSettings();
