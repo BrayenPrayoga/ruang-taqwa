@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Moon, Mail, Chrome } from 'lucide-react';
 import { getSupabaseBrowser, isSupabaseConfigured } from '@/lib/supabase/client';
+import { safeRedirectPath } from '@/lib/safeRedirect';
 
 const withTimeout = (promise, ms = 12000) => Promise.race([
   promise,
@@ -18,7 +19,7 @@ function LoginContent() {
   const [isRegister, setIsRegister] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const next = params.get('next') || '/';
+  const next = safeRedirectPath(params.get('next'));
 
   const submit = async (event) => {
     event.preventDefault();
@@ -34,7 +35,7 @@ function LoginContent() {
       if (isRegister && !result.data.session) return setMessage('Cek email untuk mengonfirmasi akunmu.');
       // Full navigation menghindari race antara cookie Supabase yang baru dibuat
       // dan proxy Next.js yang melindungi halaman tujuan.
-      window.location.assign(next.startsWith('/') ? next : '/');
+      window.location.assign(next);
     } catch (error) {
       setMessage(error.message || 'Tidak dapat terhubung ke layanan login. Coba lagi.');
     } finally {
