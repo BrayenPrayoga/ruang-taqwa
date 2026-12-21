@@ -4,19 +4,23 @@ import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { ArrowLeft, Clock, Tag, Share2, CheckCircle } from 'lucide-react';
 import { studyMaterials } from '@/data/studyMaterials'; // Import data
+import usePublicContent from '@/hooks/usePublicContent';
 
 export default function StudyDetail() {
   const router = useRouter();
   const { day } = useParams();
   const [material, setMaterial] = useState(null);
+  const cloudMaterials = usePublicContent('daily_knowledge');
 
   useEffect(() => {
     if (day) {
       // Cari materi berdasarkan hari
-      const found = studyMaterials.find((m) => m.day === parseInt(day));
+      const found =
+        cloudMaterials.find((item) => Number(item.data?.day) === parseInt(day))
+          ?.data || studyMaterials.find((m) => m.day === parseInt(day));
       setMaterial(found);
     }
-  }, [day]);
+  }, [day, cloudMaterials]);
 
   if (!day) return null; // Loading state simple
 

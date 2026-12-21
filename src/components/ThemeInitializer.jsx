@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 
 export default function ThemeInitializer() {
   useEffect(() => {

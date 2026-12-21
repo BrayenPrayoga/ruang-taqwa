@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import { ArrowLeft, Target, Plus, X, Trash2, Check } from 'lucide-react';
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 import { motion, AnimatePresence } from 'framer-motion';
 import ConfirmDialog from '@/components/UI/ConfirmDialog';
 

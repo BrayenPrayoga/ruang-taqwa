@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import dayjs from 'dayjs';
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 import { getNotificationForDay } from '@/data/notificationsData';
 
 const TELEGRAM_PRAYER_GRACE_MINUTES = 20;

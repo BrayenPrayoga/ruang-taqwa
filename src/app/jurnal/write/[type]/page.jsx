@@ -11,7 +11,7 @@ import {
   MessageSquarePlus,
 } from 'lucide-react';
 import { journalPrompts, moods } from '@/data/journalPrompts';
-import localforage from 'localforage';
+import { saveJournal } from '@/lib/journalStorage';
 
 const catStyles = {
   daily: {
@@ -67,6 +67,7 @@ export default function WriteJournal() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [wordCount, setWordCount] = useState(0);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (type && journalPrompts[type]) randomizePrompt();
@@ -90,25 +91,25 @@ export default function WriteJournal() {
   const handleSave = async () => {
     if (!content.trim() || isSubmitting) return;
     setIsSubmitting(true);
+    setSaveError('');
     const finalTitle = title.trim() ? title : 'Catatan Harian';
 
     try {
       const newEntry = {
-        id: Date.now().toString(),
+        id: crypto.randomUUID(),
         category: type,
         title: finalTitle,
         content,
         mood: selectedMood,
         created_at: new Date().toISOString(),
       };
-      const journals = (await localforage.getItem('journal_entries')) || [];
-      journals.unshift(newEntry);
-      await localforage.setItem('journal_entries', journals);
+      await saveJournal(newEntry);
 
       setSaved(true);
       setTimeout(() => router.push('/jurnal'), 800);
     } catch (error) {
       console.error(error);
+      setSaveError('Jurnal belum tersimpan. Periksa koneksi dan coba lagi.');
       setIsSubmitting(false);
     }
   };
@@ -121,6 +122,7 @@ export default function WriteJournal() {
 
   return (
     <div className='min-h-screen bg-[#FAFAF7] dark:bg-slate-950 flex flex-col transition-colors duration-300'>
+      {saveError && <p role='alert' className='mx-auto mt-4 w-full max-w-xl rounded-xl bg-rose-50 p-3 text-sm text-rose-700'>{saveError}</p>}
       <title>{catData.title} — MyRamadhan</title>
 
       <div className='fixed inset-0 pointer-events-none -z-10 overflow-hidden'>

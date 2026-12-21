@@ -24,9 +24,8 @@ const DrawerConfirmLogout = ({ open, onClose, onConfirm }) => (
         <LogOut size={32} />
       </div>
       <p className='text-sm text-slate-600 dark:text-slate-300 leading-relaxed px-2'>
-        Apakah Anda yakin ingin keluar dari akun ini? Anda harus memasukkan{' '}
-        <strong>Personal Code</strong> lagi untuk dapat mengakses data Anda
-        nanti.
+        Apakah Anda yakin ingin keluar dari akun ini? Data ibadah lokal tetap
+        tersimpan di perangkat dan Anda dapat masuk kembali kapan saja.
       </p>
       <div className='flex gap-3 w-full mt-6'>
         <button

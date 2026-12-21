@@ -1,6 +1,6 @@
 'use client';
 
-import { Moon, Sun, Database, Trash2, ChevronRight, Send } from 'lucide-react';
+import { Moon, Sun, Trash2, ChevronRight, Send } from 'lucide-react';
 
 /**
  * PreferensiMenuSection — daftar menu pengaturan aplikasi:
@@ -76,25 +76,6 @@ const PreferensiMenuSection = ({
             className='text-slate-300 dark:text-slate-600'
           />
         </div>
-      </button>
-
-      {/* Manajemen Data */}
-      <button
-        onClick={onOpenData}
-        className='w-full flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors border-b border-slate-50 dark:border-slate-800'
-      >
-        <div className='flex items-center gap-3'>
-          <div className='p-2 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400'>
-            <Database size={18} />
-          </div>
-          <span className='font-semibold text-slate-700 dark:text-slate-200 text-sm'>
-            Manajemen Data
-          </span>
-        </div>
-        <ChevronRight
-          size={16}
-          className='text-slate-300 dark:text-slate-600'
-        />
       </button>
 
       {/* Reset Data */}

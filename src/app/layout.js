@@ -1,14 +1,12 @@
 ﻿import './globals.css';
-import { Inter } from 'next/font/google';
 import SideNav from '@/components/SideNav';
 import ThemeInitializer from '@/components/ThemeInitializer';
-
-const inter = Inter({ subsets: ['latin'] });
+import CloudSync from '@/components/CloudSync';
 
 export const metadata = {
-  title: 'MyRamadhan',
+  title: 'Ruang Taqwa',
   description:
-    "Aplikasi pendamping ibadah Ramadhan lengkap dengan Al-Qur'an, Tracker, Jurnal, dan Jadwal Sholat secara offline.",
+    "Ruang Taqwa, pendamping ibadah Ramadhan dengan Al-Qur'an, tracker, jurnal, dan jadwal sholat.",
   manifest: '/manifest.json',
   icons: {
     icon: '/favicon-v2.ico',
@@ -17,7 +15,7 @@ export const metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'MyRamadhan',
+        title: 'Ruang Taqwa',
   },
   formatDetection: {
     telephone: false,
@@ -40,9 +38,10 @@ export default function RootLayout({ children }) {
     <html lang='id' className='light' suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className={`${inter.className} min-h-screen bg-[#F6F9FC] dark:bg-slate-950 text-slate-800 dark:text-slate-100 selection:bg-blue-200 dark:selection:bg-blue-800 transition-colors duration-300 antialiased`}
+        className='min-h-screen bg-[#F6F9FC] font-sans dark:bg-slate-950 text-slate-800 dark:text-slate-100 selection:bg-blue-200 dark:selection:bg-blue-800 transition-colors duration-300 antialiased'
       >
         <ThemeInitializer />
+        <CloudSync />
         <SideNav />
         {children}
       </body>

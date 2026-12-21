@@ -1,6 +1,6 @@
 'use client';
 
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 
 export default function useHaditsStorage() {
   const BOOKMARKS_KEY = 'hadits_bookmarks';

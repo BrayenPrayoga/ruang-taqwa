@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 import { DEFAULT_READER_SETTINGS } from '@/data/quranConstants';
 
 /**

@@ -14,7 +14,9 @@ const ConfirmDialog = ({
   title = "Konfirmasi Hapus", 
   message = "Apakah Anda yakin ingin menghapus item ini?",
   confirmText = "Hapus",
-  cancelText = "Batal"
+  cancelText = "Batal",
+  isLoading = false,
+  loadingText = "Memproses..."
 }) => {
   return (
     <AnimatePresence>
@@ -25,7 +27,7 @@ const ConfirmDialog = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={isLoading ? undefined : onClose}
             className='fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[9999]'
           />
 
@@ -54,6 +56,7 @@ const ConfirmDialog = ({
                   </div>
                 </div>
                 <button
+                  disabled={isLoading}
                   onClick={onClose}
                   className='p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors'
                 >
@@ -71,16 +74,18 @@ const ConfirmDialog = ({
               {/* Footer */}
               <div className='flex gap-3 p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50'>
                 <button
+                  disabled={isLoading}
                   onClick={onClose}
                   className='flex-1 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors'
                 >
                   {cancelText}
                 </button>
                 <button
+                  disabled={isLoading}
                   onClick={onConfirm}
-                  className='flex-1 py-3 bg-red-500 text-white font-bold rounded-xl hover:bg-red-600 transition-colors'
+                  className='flex-1 py-3 bg-red-500 text-white font-bold rounded-xl hover:bg-red-600 transition-colors disabled:cursor-wait disabled:opacity-70'
                 >
-                  {confirmText}
+                  {isLoading ? loadingText : confirmText}
                 </button>
               </div>
             </div>

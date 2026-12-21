@@ -2,16 +2,20 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Smartphone } from 'lucide-react';
+import { ArrowLeft, Smartphone, LogOut } from 'lucide-react';
 import localforage from 'localforage';
+import featureStorage from '@/lib/featureStorage';
 
 import useUser from '@/hooks/useUser';
+import { getSupabaseBrowser } from '@/lib/supabase/client';
+import usePublicContent from '@/hooks/usePublicContent';
 
 import UserProfileCard from '@/components/User/UserProfileCard';
 import PreferensiMenuSection from '@/components/User/PreferensiMenuSection';
 import BantuanMenuSection from '@/components/User/BantuanMenuSection';
 
 import DrawerConfirmReset from '@/components/User/Drawer/DrawerConfirmReset';
+import DrawerConfirmLogout from '@/components/User/Drawer/DrawerConfirmLogout';
 import DrawerEditProfil from '@/components/User/Drawer/DrawerEditProfil';
 import DrawerDataManagement from '@/components/User/Drawer/DrawerDataManagement';
 import DrawerTema from '@/components/User/Drawer/DrawerTema';
@@ -30,6 +34,7 @@ const DRAWERS = {
   TELEGRAM: 'telegram',
   DATA_MANAGEMENT: 'data_management',
   CONFIRM_RESET: 'confirm_reset',
+  CONFIRM_LOGOUT: 'confirm_logout',
   BANTUAN: 'bantuan',
   PRIVASI: 'privasi',
   TENTANG: 'tentang',
@@ -42,6 +47,9 @@ const DRAWERS = {
 export default function UserProfile() {
   const router = useRouter();
   const { user, loading } = useUser();
+  const aboutContent = usePublicContent('about');
+  const privacyContent = usePublicContent('privacy');
+  const faqContent = usePublicContent('faq');
 
   const [activeDrawer, setActiveDrawer] = useState(null);
   const closeDrawer = () => setActiveDrawer(null);
@@ -90,11 +98,11 @@ export default function UserProfile() {
   // Function untuk memuat data pengguna secara lokal
   useEffect(() => {
     const loadTheme = async () => {
-      const savedTheme = (await localforage.getItem('theme')) || 'light';
+      const savedTheme = (await featureStorage.getItem('theme')) || 'light';
       setTheme(savedTheme);
     };
     const loadTelegramConfig = async () => {
-      const config = (await localforage.getItem('telegram_config')) || {};
+      const config = (await featureStorage.getItem('telegram_config')) || {};
       setTelegramChatId(config.chatId || '');
       setTelegramUsername(config.username || '');
       setTelegramLinkCode(config.linkCode || '');
@@ -113,7 +121,7 @@ export default function UserProfile() {
   // Function untuk mengganti tema aplikasi
   const toggleTheme = async (newTheme) => {
     setTheme(newTheme);
-    await localforage.setItem('theme', newTheme);
+    await featureStorage.setItem('theme', newTheme);
     if (newTheme === 'dark') {
       document.documentElement.classList.add('dark');
     } else {
@@ -155,6 +163,14 @@ export default function UserProfile() {
         avatar,
       };
       await localforage.setItem('user_profile', updatedUser);
+      const supabase = getSupabaseBrowser();
+      if (supabase && user?.id && !user?.isGuest) {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ name: editName, city: editLocation, avatar_url: avatar })
+          .eq('id', user.id);
+        if (error) throw error;
+      }
       window.dispatchEvent(new Event('user_profile_updated'));
       closeDrawer();
     } catch (error) {
@@ -215,7 +231,7 @@ export default function UserProfile() {
         linkCode: telegramLinkCode,
         connected: true,
       };
-      await localforage.setItem('telegram_config', config);
+      await featureStorage.setItem('telegram_config', config);
       setTelegramChatId(config.chatId);
       setTelegramUsername(config.username);
       return { ok: true };
@@ -247,7 +263,7 @@ export default function UserProfile() {
   };
 
   const handleDisconnectTelegram = async () => {
-    await localforage.removeItem('telegram_config');
+    await featureStorage.removeItem('telegram_config');
     setTelegramChatId('');
     setTelegramUsername('');
     setTelegramLinkCode('');
@@ -300,6 +316,22 @@ export default function UserProfile() {
     window.location.href = '/';
   };
 
+  const handleLogout = async () => {
+    try {
+      const supabase = getSupabaseBrowser();
+      if (supabase) {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      }
+      // CloudSync mengembalikan snapshot data tamu perangkat setelah SIGNED_OUT.
+      // Jangan menghapus user_profile di sini agar profil tamu yang lama ikut pulih.
+      closeDrawer();
+      window.location.assign('/');
+    } catch (error) {
+      alert(error.message || 'Gagal keluar dari akun. Coba lagi.');
+    }
+  };
+
   if (loading) {
     return (
       <div className='min-h-screen bg-[#F6F9FC] dark:bg-slate-950 flex justify-center items-center'>
@@ -335,6 +367,24 @@ export default function UserProfile() {
           onEditProfile={() => setActiveDrawer(DRAWERS.EDIT_PROFIL)}
         />
 
+        {user?.isGuest && (
+          <button
+            onClick={() => router.push('/auth/login?next=/user')}
+            className='w-full rounded-2xl bg-indigo-600 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-indigo-700'
+          >
+            Masuk atau buat akun untuk menyimpan data
+          </button>
+        )}
+
+        {!user?.isGuest && (
+          <button
+            onClick={() => setActiveDrawer(DRAWERS.CONFIRM_LOGOUT)}
+            className='w-full rounded-2xl border border-rose-200 bg-rose-50 py-3 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/20 dark:text-rose-300'
+          >
+            <span className='flex items-center justify-center gap-2'><LogOut size={17} /> Keluar dari akun</span>
+          </button>
+        )}
+
         <div className='flex flex-col md:grid md:grid-cols-2 gap-6 items-start'>
           <div className='space-y-6 w-full order-1'>
             <PreferensiMenuSection
@@ -368,7 +418,7 @@ export default function UserProfile() {
         </div>
 
         <p className='text-center text-[10px] font-medium text-slate-400 dark:text-slate-600 mt-6 md:mt-10 mb-2'>
-          MyRamadhan &copy; {new Date().getFullYear()}
+          Ruang Taqwa &copy; {new Date().getFullYear()}
         </p>
       </main>
 
@@ -376,6 +426,11 @@ export default function UserProfile() {
         open={activeDrawer === DRAWERS.CONFIRM_RESET}
         onClose={closeDrawer}
         onConfirm={() => executeResetData()}
+      />
+      <DrawerConfirmLogout
+        open={activeDrawer === DRAWERS.CONFIRM_LOGOUT}
+        onClose={closeDrawer}
+        onConfirm={handleLogout}
       />
       <DrawerEditProfil
         open={activeDrawer === DRAWERS.EDIT_PROFIL}
@@ -420,14 +475,17 @@ export default function UserProfile() {
       <DrawerBantuan
         open={activeDrawer === DRAWERS.BANTUAN}
         onClose={closeDrawer}
+        items={faqContent.map((item) => item.data)}
       />
       <DrawerPrivasi
         open={activeDrawer === DRAWERS.PRIVASI}
         onClose={closeDrawer}
+        items={privacyContent.map((item) => item.data)}
       />
       <DrawerTentang
         open={activeDrawer === DRAWERS.TENTANG}
         onClose={closeDrawer}
+        items={aboutContent.map((item) => item.data)}
       />
       <DrawerPengembang
         open={activeDrawer === DRAWERS.PENGEMBANG}

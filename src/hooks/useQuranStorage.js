@@ -1,6 +1,6 @@
 'use client';
 
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 
 export default function useQuranStorage() {
   const BOOKMARKS_KEY = 'quran_bookmarks';

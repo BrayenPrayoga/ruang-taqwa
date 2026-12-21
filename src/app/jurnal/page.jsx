@@ -16,7 +16,7 @@ import {
 import { moods } from '@/data/journalPrompts';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
-import localforage from 'localforage';
+import { listJournals, deleteJournal } from '@/lib/journalStorage';
 import DrawerPanel from '@/components/_shared/DrawerPanel';
 
 dayjs.locale('id');
@@ -73,19 +73,21 @@ export default function JurnalPage() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedEntry, setSelectedEntry] = useState(null);
+  const [storageError, setStorageError] = useState('');
 
   // Function untuk memuat list jurnal secara lokal
   useEffect(() => {
     const fetchEntries = async () => {
       setLoading(true);
       try {
-        const data = (await localforage.getItem('journal_entries')) || [];
+        const data = await listJournals();
         const sortedData = data.sort(
           (a, b) => new Date(b.created_at) - new Date(a.created_at),
         );
         setEntries(sortedData);
       } catch (error) {
         console.error(error);
+        setStorageError('Jurnal tidak dapat dimuat. Periksa koneksi dan coba lagi.');
       } finally {
         setLoading(false);
       }
@@ -96,10 +98,12 @@ export default function JurnalPage() {
   const handleDelete = async (id) => {
     try {
       const newEntries = entries.filter((e) => e.id !== id);
-      await localforage.setItem('journal_entries', newEntries);
+      await deleteJournal(id);
       setEntries(newEntries);
+      setStorageError('');
     } catch (error) {
       console.error('Failed to delete', error);
+      setStorageError('Jurnal tidak dapat dihapus. Periksa koneksi dan coba lagi.');
     }
   };
 
@@ -127,6 +131,7 @@ export default function JurnalPage() {
       </header>
 
       <main className='max-w-md md:max-w-3xl lg:max-w-5xl mx-auto p-4 md:p-6 lg:p-8 space-y-8'>
+        {storageError && <p role='alert' className='rounded-xl bg-rose-50 p-3 text-sm text-rose-700'>{storageError}</p>}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 
 export default function useUserProfile() {
   const [profile, setProfile] = useState({

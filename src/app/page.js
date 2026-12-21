@@ -15,6 +15,7 @@ import usePrayerTimes from '@/hooks/usePrayerTimes';
 import useHeroMode from '@/hooks/useHeroMode';
 import useNotifications from '@/hooks/useNotifications';
 import useTrackerSummary from '@/hooks/useTrackerSummary';
+import usePublicContent from '@/hooks/usePublicContent';
 
 import HomeHeader from '@/components/Home/HomeHeader';
 import HeroCard from '@/components/Home/HeroCard';
@@ -48,6 +49,8 @@ export default function MyRamadhanHome() {
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   const [quoteOfTheDay, setQuoteOfTheDay] = useState(quotesData[0]);
+  const cloudQuotes = usePublicContent('quote');
+  const cloudKnowledge = usePublicContent('daily_knowledge');
   const [isSpinning, setIsSpinning] = useState(false);
 
   const { hijriDate, hijriDay } = useHijriDate();
@@ -69,7 +72,7 @@ export default function MyRamadhanHome() {
     setIsSpinning(true);
     setTimeout(() => {
       setQuoteOfTheDay(
-        quotesData[Math.floor(Math.random() * quotesData.length)],
+        (cloudQuotes.length ? cloudQuotes.map((item) => item.data) : quotesData)[Math.floor(Math.random() * (cloudQuotes.length || quotesData.length))],
       );
       setIsSpinning(false);
     }, 500);
@@ -93,13 +96,18 @@ export default function MyRamadhanHome() {
   }, []);
 
   useEffect(() => {
+    if (cloudQuotes.length) setQuoteOfTheDay(cloudQuotes[0].data);
+  }, [cloudQuotes]);
+
+  useEffect(() => {
     if (user) {
       fetchTrackerSummary();
     }
   }, [user]);
 
   const dailyTopic =
-    studyMaterials.find((m) => m.day === hijriDay) || studyMaterials[0];
+    cloudKnowledge.find((item) => Number(item.data?.day) === Number(hijriDay))
+      ?.data || studyMaterials.find((m) => m.day === hijriDay) || studyMaterials[0];
 
   if (!mounted) return null;
 

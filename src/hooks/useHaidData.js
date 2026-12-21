@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 import dayjs from 'dayjs';
 
 export function useHaidData() {

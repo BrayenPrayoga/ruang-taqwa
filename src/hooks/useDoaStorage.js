@@ -1,4 +1,4 @@
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 
 /**
  * useDoaStorage - menyediakan fungsi baca/tulis data Doa secara lokal (localforage).

@@ -16,7 +16,9 @@ import {
   Scale,
   ScrollText,
 } from 'lucide-react';
-import ProtectedRoute from '@/components/ProtectedRoute';
+import Link from 'next/link';
+import useUser from '@/hooks/useUser';
+import { getSupabaseBrowser } from '@/lib/supabase/client';
 
 dayjs.locale('id');
 
@@ -28,6 +30,17 @@ const RAMATALK_MODES = [
   { id: 'hadits', label: 'Cari Hadits', icon: ScrollText },
 ];
 
+const MODE_ICONS = { MessageCircle, Heart, BookOpen, Scale, ScrollText };
+
+const formatWibTime = (value) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(value)).replace('.', ':');
+const formatCountdown = (resetAt, now) => {
+  const remaining = Math.max(0, new Date(resetAt).getTime() - now);
+  const hours = Math.floor(remaining / 3_600_000);
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+  const seconds = Math.floor((remaining % 60_000) / 1000);
+  return `${hours}j ${minutes}m ${seconds}d`;
+};
+
 function RamatalkContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -36,21 +49,50 @@ function RamatalkContent() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [activeMode, setActiveMode] = useState('ngobrol');
+  const [modes, setModes] = useState(RAMATALK_MODES);
   const [journalContext, setJournalContext] = useState(null);
+  const [limitInfo, setLimitInfo] = useState(null);
+  const [quotaNow, setQuotaNow] = useState(Date.now());
   const messagesEndRef = useRef(null);
+  const { user } = useUser();
 
   useEffect(() => {
     const mode = searchParams.get('mode');
     const q = searchParams.get('q');
 
-    if (mode && RAMATALK_MODES.find((m) => m.id === mode)) {
+    if (mode && modes.find((item) => item.id === mode)) {
       setActiveMode(mode);
     }
 
     if (q) {
       setInput(q);
     }
-  }, [searchParams]);
+  }, [searchParams, modes]);
+
+  useEffect(() => {
+    const db = getSupabaseBrowser();
+    if (!db) return;
+    db.from('ai_modes').select('id, label, icon').eq('is_active', true).order('sort_order').then(({ data }) => {
+      if (!data?.length) return;
+      setModes(data.map((mode) => ({ ...mode, icon: MODE_ICONS[mode.icon] || Bot })));
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!modes.some((mode) => mode.id === activeMode)) setActiveMode(modes[0]?.id || 'ngobrol');
+  }, [activeMode, modes]);
+
+  useEffect(() => {
+    if (!limitInfo?.resetAt) return undefined;
+    const updateClock = () => {
+      const now = Date.now();
+      setQuotaNow(now);
+      if (now >= new Date(limitInfo.resetAt).getTime()) setLimitInfo(null);
+    };
+    updateClock();
+    const timer = window.setInterval(updateClock, 1000);
+    return () => window.clearInterval(timer);
+  }, [limitInfo]);
 
   useEffect(() => {
     const savedContext = sessionStorage.getItem('ramatalk_journal_context');
@@ -107,7 +149,7 @@ function RamatalkContent() {
             : 'Malam';
     const ramadhanStart = dayjs('2026-02-19');
     const dayDiff = now.diff(ramadhanStart, 'day') + 1;
-    const currentDay = dayDiff > 0 ? dayDiff : 0;
+    const currentDay = dayDiff >= 1 && dayDiff <= 30 ? dayDiff : 0;
 
     try {
       const res = await fetch('/api/ramatalk', {
@@ -124,10 +166,15 @@ function RamatalkContent() {
               ? `User baru saja menulis Jurnal: "${journalContext.title}". Isinya: "${journalContext.content}".`
               : null,
           },
+          history: messages.slice(-12),
         }),
       });
 
       const data = await res.json();
+      if (!res.ok) {
+        if (data.code === 'GUEST_LIMIT') setLimitInfo({ resetAt: data.reset_at, windowStartedAt: data.window_started_at, limit: data.limit });
+        throw new Error(data.error || 'Gagal menghubungi Ramatalk');
+      }
       const aiMessage = {
         id: Date.now() + 1,
         role: 'ai',
@@ -140,7 +187,7 @@ function RamatalkContent() {
         {
           id: Date.now() + 1,
           role: 'ai',
-          text: 'Yah, koneksi terputus. Cek internetmu ya.',
+          text: error instanceof Error ? error.message : 'Ramatalk sedang tidak tersedia. Coba lagi sebentar.',
         },
       ]);
     } finally {
@@ -174,7 +221,7 @@ function RamatalkContent() {
       </header>
 
       <div className='bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 py-2.5 px-4 flex gap-2 overflow-x-auto custom-scrollbar sticky top-[64px] z-30'>
-        {RAMATALK_MODES.map((mode) => (
+        {modes.map((mode) => (
           <button
             key={mode.id}
             onClick={() => setActiveMode(mode.id)}
@@ -254,6 +301,7 @@ function RamatalkContent() {
       </main>
 
       <div className='fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 p-4 pb-6'>
+        {limitInfo && <div className='mx-auto mb-3 max-w-md rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-200'><p className='font-bold'>Batas {limitInfo.limit} chat tamu sudah tercapai.</p><p>Periode dimulai: {formatWibTime(limitInfo.windowStartedAt)} WIB.</p><p>Kuota tersedia lagi: {formatWibTime(limitInfo.resetAt)} WIB <span className='font-bold'>({formatCountdown(limitInfo.resetAt, quotaNow)})</span>.</p><Link href='/auth/login' className='font-bold underline'>Masuk sekarang</Link></div>}
         <form
           onSubmit={handleSend}
           className='max-w-md mx-auto relative flex items-center gap-2'
@@ -263,7 +311,7 @@ function RamatalkContent() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={`Ketik untuk mode ${
-              RAMATALK_MODES.find((m) => m.id === activeMode)?.label
+              modes.find((m) => m.id === activeMode)?.label
             }...`}
             className='w-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-transparent rounded-full py-3.5 pl-5 pr-12 focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-300 dark:focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:focus:ring-indigo-500/20 outline-none transition-all text-sm'
             disabled={isLoading}
@@ -283,7 +331,6 @@ function RamatalkContent() {
 
 export default function RamatalkPage() {
   return (
-    <ProtectedRoute>
       <Suspense
         fallback={
           <div className='min-h-screen bg-[#F6F9FC] dark:bg-slate-950 flex items-center justify-center text-slate-500'>
@@ -293,6 +340,5 @@ export default function RamatalkPage() {
       >
         <RamatalkContent />
       </Suspense>
-    </ProtectedRoute>
   );
 }

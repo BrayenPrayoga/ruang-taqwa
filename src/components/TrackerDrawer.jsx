@@ -17,7 +17,7 @@ import {
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import { useRouter } from 'next/navigation'; // Diubah jadi next/navigation agar aman di App Router
-import localforage from 'localforage';
+import localforage from '@/lib/featureStorage';
 
 dayjs.locale('id');
 
