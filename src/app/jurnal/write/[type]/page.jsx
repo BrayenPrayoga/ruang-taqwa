@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { journalPrompts, moods } from '@/data/journalPrompts';
 import { saveJournal } from '@/lib/journalStorage';
+import { getSupabaseBrowser } from '@/lib/supabase/client';
+import localforage from 'localforage';
 
 const catStyles = {
   daily: {
@@ -61,6 +63,8 @@ export default function WriteJournal() {
   const textareaRef = useRef(null);
 
   const [prompt, setPrompt] = useState('');
+  const [ideas, setIdeas] = useState([]);
+  const [ideasLoading, setIdeasLoading] = useState(true);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [selectedMood, setSelectedMood] = useState('');
@@ -70,7 +74,34 @@ export default function WriteJournal() {
   const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
-    if (type && journalPrompts[type]) randomizePrompt();
+    if (!type || !journalPrompts[type]) return;
+    let cancelled = false;
+    const cacheKey = `journal_prompt_cache_${type}`;
+    const loadIdeas = async () => {
+      setIdeasLoading(true);
+      setPrompt('');
+      let list;
+      try {
+        const db = getSupabaseBrowser();
+        if (!db) throw new Error('Supabase belum dikonfigurasi');
+        const { data, error } = await db.from('content_items').select('data').eq('type', 'journal_prompt').eq('category', type).eq('is_published', true).order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+        if (error) throw error;
+        list = (data || []).map((item) => item.data?.text).filter((text) => typeof text === 'string' && text.trim());
+        // Cache juga menyimpan daftar kosong agar ide yang dihapus tidak muncul lagi saat offline.
+        try { await localforage.setItem(cacheKey, list); } catch {}
+      } catch {
+        let cached;
+        try { cached = await localforage.getItem(cacheKey); } catch {}
+        list = Array.isArray(cached) ? cached : journalPrompts[type].prompts;
+      }
+      if (!cancelled) {
+        setIdeas(list);
+        setPrompt(list.length ? list[Math.floor(Math.random() * list.length)] : '');
+        setIdeasLoading(false);
+      }
+    };
+    loadIdeas();
+    return () => { cancelled = true; };
   }, [type]);
 
   useEffect(() => {
@@ -78,7 +109,9 @@ export default function WriteJournal() {
   }, [content]);
 
   const randomizePrompt = () => {
-    const list = journalPrompts[type]?.prompts || [];
+    if (!ideas.length) return;
+    const alternatives = ideas.length > 1 ? ideas.filter((idea) => idea !== prompt) : ideas;
+    const list = alternatives.length ? alternatives : ideas;
     setPrompt(list[Math.floor(Math.random() * list.length)]);
   };
 
@@ -177,12 +210,14 @@ export default function WriteJournal() {
                       exit={{ opacity: 0, y: -6 }}
                       className='text-sm font-semibold text-slate-700 dark:text-slate-300 leading-relaxed'
                     >
-                      {prompt}
+                      {ideasLoading ? 'Memuat ide tulisan...' : prompt || 'Belum ada ide tulisan untuk kategori ini.'}
                     </motion.p>
                   </AnimatePresence>
                 </div>
                 <button
                   onClick={randomizePrompt}
+                  disabled={ideasLoading || !ideas.length}
+                  aria-label='Ganti ide tulisan'
                   className='p-2 bg-white/70 dark:bg-slate-800/70 rounded-xl hover:bg-white dark:hover:bg-slate-700 transition-colors shrink-0 mt-3'
                 >
                   <RefreshCw size={14} className={style.accent} />
@@ -190,6 +225,7 @@ export default function WriteJournal() {
               </div>
               <button
                 onClick={usePromptText}
+                disabled={ideasLoading || !prompt}
                 className={`w-full py-2 bg-white/60 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-700 rounded-xl text-xs font-bold ${style.accent} flex items-center justify-center gap-2 border border-white/40 dark:border-slate-700 transition-colors shadow-sm`}
               >
                 <MessageSquarePlus size={14} /> Jadikan Judul Tulisan
