@@ -419,7 +419,6 @@ export default function UserProfile() {
 
         <div className='flex flex-col md:grid md:grid-cols-2 gap-6 items-start'>
           <div className='space-y-6 w-full order-1'>
-            <NotificationDeviceButton city={user.location || 'Jakarta'} />
             <PreferensiMenuSection
               isGuest={user.isGuest}
               theme={theme}
@@ -429,14 +428,6 @@ export default function UserProfile() {
               onOpenData={() => setActiveDrawer(DRAWERS.DATA_MANAGEMENT)}
               onOpenReset={() => setActiveDrawer(DRAWERS.CONFIRM_RESET)}
             />
-            <div className='w-full'>
-              <button
-                onClick={() => setActiveDrawer(DRAWERS.SYNC_DEVICE)}
-                className='w-full py-4 bg-[#1e3a8a] text-white font-bold rounded-2xl shadow-md hover:bg-blue-800 transition-all flex items-center justify-center gap-2'
-              >
-                <Smartphone size={18} /> Sinkronisasi Perangkat (P2P)
-              </button>
-            </div>
           </div>
 
           <div className='w-full order-2'>
@@ -448,6 +439,18 @@ export default function UserProfile() {
               onOpenDonasi={() => setActiveDrawer(DRAWERS.DONASI)}
               onOpenGithub={() => setActiveDrawer(DRAWERS.GITHUB)}
             />
+          </div>
+        </div>
+
+        <div className='grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-6'>
+          {user.isGuest && <button
+            onClick={() => setActiveDrawer(DRAWERS.SYNC_DEVICE)}
+            className='w-full py-4 bg-[#1e3a8a] text-white font-bold rounded-2xl shadow-md hover:bg-blue-800 transition-all flex items-center justify-center gap-2'
+          >
+            <Smartphone size={18} /> Sinkronisasi Perangkat (P2P)
+          </button>}
+          <div className={!user.isGuest ? 'md:col-start-2' : ''}>
+            <NotificationDeviceButton city={user.location || 'Jakarta'} />
           </div>
         </div>
 
@@ -531,7 +534,7 @@ export default function UserProfile() {
         onClose={closeDrawer}
       />
       <DrawerSyncDevice
-        open={activeDrawer === DRAWERS.SYNC_DEVICE}
+        open={user.isGuest && activeDrawer === DRAWERS.SYNC_DEVICE}
         onClose={closeDrawer}
       />
       <DrawerGithub

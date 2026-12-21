@@ -17,7 +17,7 @@ import {
 
 import DrawerPanel from '@/components/_shared/DrawerPanel';
 import usePeerSync from '@/hooks/usePeerSync';
-import { StorageService } from '@/lib/storageService';
+import { assertGuestSync, exportGuestSync, importGuestSync, validateGuestSync } from '@/lib/guestSync';
 
 /**
  * DrawerSyncDevice — Laci utama untuk fitur Transfer Data WebRTC (P2P).
@@ -30,6 +30,7 @@ const DrawerSyncDevice = ({ open, onClose }) => {
   const [mode, setMode] = useState('select');
   const [syncStatus, setSyncStatus] = useState('idle');
   const [alertMsg, setAlertMsg] = useState(null);
+  const [pendingData, setPendingData] = useState(null);
 
   const {
     peerId,
@@ -48,6 +49,7 @@ const DrawerSyncDevice = ({ open, onClose }) => {
       setMode('select');
       setSyncStatus('idle');
       setAlertMsg(null);
+      setPendingData(null);
       destroyPeer();
     }
   }, [open]);
@@ -60,19 +62,25 @@ const DrawerSyncDevice = ({ open, onClose }) => {
     }
   }, [peerError]);
 
+  useEffect(() => {
+    if (connectionStatus === 'disconnected' && ['awaiting-confirmation', 'confirm'].includes(syncStatus)) {
+      setSyncStatus('error');
+      setAlertMsg('Koneksi terputus. Silakan ulangi pemindahan data.');
+    }
+  }, [connectionStatus, syncStatus]);
+
   // SECTION: LOGIKA MODE PENGIRIM (SENDER)
   useEffect(() => {
     if (mode === 'send' && connectionStatus === 'connected') {
       const executeSend = async () => {
         try {
           setSyncStatus('syncing');
-          const dataToSync = await StorageService.getAllSyncData();
-          sendData(dataToSync);
-          setSyncStatus('success');
-          setAlertMsg('Data berhasil dikirim ke perangkat baru!');
+          const dataToSync = await exportGuestSync();
+          sendData({ type: 'guest-data', payload: dataToSync });
+          setSyncStatus('awaiting-confirmation');
         } catch (err) {
           setSyncStatus('error');
-          setAlertMsg('Gagal membaca data lokal untuk dikirim.');
+          setAlertMsg(err.message || 'Gagal membaca data lokal untuk dikirim.');
         }
       };
       executeSend();
@@ -81,30 +89,50 @@ const DrawerSyncDevice = ({ open, onClose }) => {
 
   // SECTION: LOGIKA MODE PENERIMA (RECEIVER)
   useEffect(() => {
-    if (mode === 'receive' && receivedData) {
-      const executeReceive = async () => {
-        try {
-          setSyncStatus('syncing');
-          await StorageService.importSyncData(receivedData);
-          setSyncStatus('success');
-          setAlertMsg('Data berhasil diterima dan disimpan! Memuat ulang...');
-
-          setTimeout(() => {
-            window.location.reload();
-          }, 2500);
-        } catch (err) {
-          setSyncStatus('error');
-          setAlertMsg('Gagal memproses data yang diterima.');
-        }
-      };
-      executeReceive();
+    if (!receivedData) return;
+    if (mode === 'receive' && receivedData.type === 'guest-data') {
+      try {
+        validateGuestSync(receivedData.payload);
+        setPendingData(receivedData.payload);
+        setSyncStatus('confirm');
+      } catch (err) {
+        setSyncStatus('error');
+        setAlertMsg(err.message || 'Data yang diterima tidak valid.');
+        try { sendData({ type: 'result', ok: false }); } catch {}
+      }
+    } else if (mode === 'send' && receivedData.type === 'result') {
+      setSyncStatus(receivedData.ok === true ? 'success' : 'error');
+      setAlertMsg(receivedData.ok === true ? 'Data lokal berhasil disimpan di perangkat penerima.' : 'Perangkat penerima membatalkan atau gagal menyimpan data.');
     }
   }, [mode, receivedData]);
+
+  const handleConfirmReceive = async () => {
+    try {
+      setSyncStatus('syncing');
+      await importGuestSync(pendingData);
+      try { sendData({ type: 'result', ok: true }); } catch {}
+      setSyncStatus('success');
+      setAlertMsg('Data lokal berhasil disimpan. Memuat ulang...');
+      setTimeout(() => window.location.reload(), 2500);
+    } catch (err) {
+      try { sendData({ type: 'result', ok: false }); } catch {}
+      setSyncStatus('error');
+      setAlertMsg(err.message || 'Gagal menyimpan data yang diterima.');
+    }
+  };
+
+  const handleCancelReceive = () => {
+    try { sendData({ type: 'result', ok: false }); } catch {}
+    setPendingData(null);
+    setSyncStatus('error');
+    setAlertMsg('Pemindahan data dibatalkan.');
+  };
 
   /**
    * Fungsi untuk berpindah ke Mode Kirim (Generate QR)
    */
-  const handleStartSending = () => {
+  const handleStartSending = async () => {
+    try { await assertGuestSync(); } catch (err) { setSyncStatus('error'); setAlertMsg(err.message); return; }
     setMode('send');
     setSyncStatus('waiting');
     initializePeer();
@@ -113,7 +141,8 @@ const DrawerSyncDevice = ({ open, onClose }) => {
   /**
    * Fungsi untuk berpindah ke Mode Terima (Buka Kamera)
    */
-  const handleStartReceiving = () => {
+  const handleStartReceiving = async () => {
+    try { await assertGuestSync(); } catch (err) { setSyncStatus('error'); setAlertMsg(err.message); return; }
     setMode('receive');
     setSyncStatus('scanning');
     initializePeer();
@@ -167,8 +196,9 @@ const DrawerSyncDevice = ({ open, onClose }) => {
             className='space-y-4'
           >
             <p className='text-sm text-slate-600 dark:text-slate-400 mb-6 text-center px-4'>
-              Pindahkan data Jurnal, Tracker, dan Pengaturan dari perangkat lama
-              ke perangkat baru tanpa internet/server.
+              Pindahkan data tamu yang tersimpan di perangkat, termasuk jurnal,
+              tracker, dan pengaturan. Kedua perangkat harus tanpa login dan
+              terhubung ke internet. Data akun tidak dipindahkan.
             </p>
 
             <button
@@ -205,6 +235,17 @@ const DrawerSyncDevice = ({ open, onClose }) => {
               </div>
             </button>
           </motion.div>
+        )}
+
+        {syncStatus === 'confirm' && (
+          <div className='space-y-4 rounded-2xl bg-amber-50 p-5 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200'>
+            <p className='font-bold'>Terima data lokal?</p>
+            <p>Data lokal dengan jenis yang sama di perangkat ini akan ditimpa. Data akun tidak akan dipindahkan.</p>
+            <div className='flex gap-3'>
+              <button onClick={handleCancelReceive} className='flex-1 rounded-xl border border-amber-400 px-4 py-3 font-bold'>Batal</button>
+              <button onClick={handleConfirmReceive} className='flex-1 rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white'>Terima data</button>
+            </div>
+          </div>
         )}
 
         {/* SECTION: MODE SEND (QR GENERATOR) */}
@@ -273,7 +314,7 @@ const DrawerSyncDevice = ({ open, onClose }) => {
 
         {/* SECTION: STATUS FEEDBACK (SYNCING / SUCCESS / ERROR) */}
         <AnimatePresence mode='wait'>
-          {(syncStatus === 'syncing' ||
+          {(syncStatus === 'syncing' || syncStatus === 'awaiting-confirmation' ||
             syncStatus === 'success' ||
             syncStatus === 'error') && (
             <motion.div
@@ -287,7 +328,7 @@ const DrawerSyncDevice = ({ open, onClose }) => {
                     : 'bg-blue-50 dark:bg-blue-950/30'
               }`}
             >
-              {syncStatus === 'syncing' && (
+              {(syncStatus === 'syncing' || syncStatus === 'awaiting-confirmation') && (
                 <Loader2
                   size={32}
                   className='animate-spin text-blue-500 mb-3'
@@ -309,7 +350,7 @@ const DrawerSyncDevice = ({ open, onClose }) => {
                       : 'text-blue-700 dark:text-blue-400'
                 }`}
               >
-                {syncStatus === 'syncing' ? 'Mentransfer Data...' : alertMsg}
+                {syncStatus === 'syncing' ? 'Memproses data...' : syncStatus === 'awaiting-confirmation' ? 'Menunggu persetujuan di perangkat penerima...' : alertMsg}
               </p>
             </motion.div>
           )}

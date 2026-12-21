@@ -31,7 +31,7 @@ const DrawerPrivasi = ({ open, onClose, items = [] }) => (
         {
           num: 3,
           title: 'Transfer Data Langsung (P2P)',
-          desc: 'Saat Anda memindahkan data ke perangkat baru, data ditransfer secara langsung antar perangkat (Peer-to-Peer) tanpa perantara server.',
+          desc: 'Data tamu dapat dipindahkan antar perangkat melalui P2P. Koneksi internet digunakan untuk menghubungkan kedua perangkat; data akun tetap terpisah.',
         },
         {
           num: 4,

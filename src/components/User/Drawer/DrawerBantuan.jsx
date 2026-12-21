@@ -24,8 +24,8 @@ const DrawerBantuan = ({ open, onClose, items = [] }) => (
           tidak ada di HP lain?
         </h4>
         <p className='text-[13px] mt-1.5'>
-          Karena aplikasi ini 100% berjalan offline (Local-First). Data Anda
-          tersimpan aman di memori HP tempat Anda mengisinya, tidak di server.
+          Data tanpa login tersimpan pada perangkat tersebut. Data akun tersimpan
+          terpisah dan dapat dibuka dengan akun yang sama di perangkat lain.
         </p>
       </div>
       <div className='bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl'>
@@ -34,9 +34,8 @@ const DrawerBantuan = ({ open, onClose, items = [] }) => (
           pindah HP tanpa hilang data?
         </h4>
         <p className='text-[13px] mt-1.5'>
-          Anda bisa menggunakan fitur "Sinkronisasi Perangkat (P2P)" di menu
-          profil untuk memindahkan data langsung via QR Code/Link, atau
-          menggunakan "Manajemen Data" untuk ekspor/impor file.
+          Untuk data tamu, gunakan Sinkronisasi Perangkat (P2P) tanpa login pada
+          kedua perangkat. Untuk data akun, masuk dengan akun yang sama.
         </p>
       </div>
       <div className='bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl'>

@@ -18,21 +18,19 @@ export default function usePeerSync() {
 
   // SECTION: FUNGSI INISIALISASI PEER
   const initializePeer = () => {
-    const id = Math.random().toString(36).substring(2, 8).toUpperCase();
-
-    const peer = new Peer(id);
+    setError(null);
+    setReceivedData(null);
+    const peer = new Peer();
 
     peer.on('open', (id) => {
       setPeerId(id);
-      console.log('My peer ID is: ' + id);
     });
 
     peer.on('connection', (conn) => {
-      setConnectionStatus('connected');
       connectionInstance.current = conn;
+      conn.on('open', () => setConnectionStatus('connected'));
 
       conn.on('data', (data) => {
-        console.log('Menerima data:', data);
         setReceivedData(data);
       });
 
@@ -62,7 +60,6 @@ export default function usePeerSync() {
       connectionInstance.current = conn;
 
       conn.on('data', (data) => {
-        console.log('Menerima data:', data);
         setReceivedData(data);
       });
     });
@@ -80,10 +77,10 @@ export default function usePeerSync() {
    * @param {any} data
    */
   const sendData = (data) => {
-    if (connectionInstance.current && connectionStatus === 'connected') {
+    if (connectionInstance.current?.open) {
       connectionInstance.current.send(data);
     } else {
-      setError('Tidak ada koneksi aktif untuk mengirim data.');
+      throw new Error('Tidak ada koneksi aktif untuk mengirim data.');
     }
   };
 
@@ -91,6 +88,10 @@ export default function usePeerSync() {
   const destroyPeer = () => {
     if (connectionInstance.current) connectionInstance.current.close();
     if (peerInstance.current) peerInstance.current.destroy();
+    connectionInstance.current = null;
+    peerInstance.current = null;
+    setReceivedData(null);
+    setError(null);
     setConnectionStatus('disconnected');
     setPeerId('');
   };
