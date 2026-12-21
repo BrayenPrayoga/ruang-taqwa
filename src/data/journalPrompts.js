@@ -30,16 +30,6 @@ export const journalPrompts = {
       'Siapa yang perlu kamu maafkan hari ini (termasuk memaafkan diri sendiri)?',
     ],
   },
-  pre_ramadhan: {
-    title: 'Persiapan Batin',
-    description: 'Sebelum start, ayo luruskan niat dan bersihkan hati.',
-    prompts: [
-      'Apa hal yang paling kamu sesali dari Ramadhan tahun lalu?',
-      'Apa satu target spiritual terbesar kamu tahun ini?',
-      'Apa ketakutan terbesarmu menghadapi bulan Ramadhan kali ini?',
-    ],
-  },
-  // --- KATEGORI BARU ---
   bebas: {
     title: 'Catatan Bebas',
     description: 'Ruang kosong untuk cerita pribadimu hari ini.',

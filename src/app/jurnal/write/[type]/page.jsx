@@ -39,14 +39,6 @@ const catStyles = {
     accent: 'text-rose-600 dark:text-rose-400',
     shadow: 'rgba(225,29,72,0.2)',
   },
-  pre_ramadhan: {
-    gradient: 'from-violet-500 to-indigo-600',
-    light:
-      'from-violet-50 to-indigo-50 dark:from-violet-950/40 dark:to-indigo-950/40',
-    border: 'border-violet-100 dark:border-violet-800',
-    accent: 'text-violet-600 dark:text-violet-400',
-    shadow: 'rgba(124,58,237,0.2)',
-  },
   bebas: {
     gradient: 'from-amber-400 to-orange-500',
     light:

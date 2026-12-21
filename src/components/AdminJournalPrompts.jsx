@@ -86,7 +86,7 @@ export default function AdminJournalPrompts() {
     finally { setBusy(false); }
   };
 
-  const displayed = items.filter((item) => filter === 'all' || item.category === filter).sort((a, b) => {
+  const displayed = items.filter((item) => item.category !== 'pre_ramadhan' && (filter === 'all' || item.category === filter)).sort((a, b) => {
     const categoryOrder = categories.findIndex((category) => category.id === a.category) - categories.findIndex((category) => category.id === b.category);
     return categoryOrder || (a.sort_order || 0) - (b.sort_order || 0);
   });
