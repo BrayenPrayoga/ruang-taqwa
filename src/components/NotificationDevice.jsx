@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Bell, BellOff } from 'lucide-react';
 import useUser from '@/hooks/useUser';
 
 export async function updateNotificationDevice(city, extra = {}) {
@@ -87,5 +88,5 @@ export default function NotificationDeviceButton({ city }) {
     } catch (error) { setMessage(error.message || 'Notifikasi belum dapat dinonaktifkan.'); }
     finally { setBusy(false); }
   };
-  return <div className='space-y-2'><button type='button' onClick={enabled ? disable : enable} disabled={busy} className={`min-h-14 w-full rounded-2xl px-4 py-4 text-sm font-bold text-white shadow-md transition-colors disabled:cursor-wait disabled:opacity-50 ${enabled ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}>{busy ? 'Memproses...' : enabled ? 'Nonaktifkan notifikasi perangkat' : 'Aktifkan notifikasi perangkat'}</button>{message && <p role='status' className='text-xs text-slate-600 dark:text-slate-300'>{message}</p>}</div>;
+  return <div className='space-y-2'><button type='button' onClick={enabled ? disable : enable} disabled={busy} className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-4 py-4 font-bold text-white shadow-md transition-colors disabled:cursor-wait disabled:opacity-50 ${enabled ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'}`}>{!busy && (enabled ? <BellOff size={18} aria-hidden='true' /> : <Bell size={18} aria-hidden='true' />)}{busy ? 'Memproses...' : enabled ? 'Nonaktifkan notifikasi perangkat' : 'Aktifkan notifikasi perangkat'}</button>{message && <p role='status' className='text-xs text-slate-600 dark:text-slate-300'>{message}</p>}</div>;
 }
