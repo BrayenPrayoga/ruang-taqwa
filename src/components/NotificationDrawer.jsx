@@ -3,8 +3,6 @@
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Bell, Sparkles, AlertCircle, BookOpen } from 'lucide-react';
-import dayjs from 'dayjs';
-import 'dayjs/locale/id';
 
 const iconMap = {
   info: <Bell size={18} className='text-blue-500' />,
@@ -158,11 +156,13 @@ export default function NotificationDrawer({ isOpen, onClose, notifications }) {
                             <p className='text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium'>
                               {notif.message}
                             </p>
-                            <p className='mt-2 text-xs text-slate-500 dark:text-slate-400'>
-                              {notif.scheduledAt && dayjs(notif.scheduledAt).isValid()
-                                ? `Jadwal: ${dayjs(notif.scheduledAt).locale('id').format('D MMMM YYYY, HH:mm')} (waktu perangkat)`
-                                : notif.day > 0 ? `Ramadhan hari ke-${notif.day} · Jam tidak ditentukan` : 'Persiapan Ramadhan · Jam tidak ditentukan'}
-                            </p>
+                            <div className='mt-3 flex justify-end'>
+                              <span className='rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300'>
+                                {notif.scheduledAt && notif.timeZone
+                                  ? new Intl.DateTimeFormat('id-ID', { timeZone: notif.timeZone, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(notif.scheduledAt))
+                                  : notif.day > 0 ? `Ramadhan hari ke-${notif.day} · Jam tidak ditentukan` : 'Persiapan Ramadhan · Jam tidak ditentukan'}
+                              </span>
+                            </div>
                           </div>
                         </motion.div>
                       ))}

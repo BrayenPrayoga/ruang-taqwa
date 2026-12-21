@@ -2,6 +2,7 @@
 import SideNav from '@/components/SideNav';
 import ThemeInitializer from '@/components/ThemeInitializer';
 import CloudSync from '@/components/CloudSync';
+import { NotificationDeviceSync } from '@/components/NotificationDevice';
 
 export const metadata = {
   title: 'Ruang Taqwa',
@@ -42,6 +43,7 @@ export default function RootLayout({ children }) {
       >
         <ThemeInitializer />
         <CloudSync />
+        <NotificationDeviceSync />
         <SideNav />
         {children}
       </body>

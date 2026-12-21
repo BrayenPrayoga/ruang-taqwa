@@ -54,7 +54,7 @@ export default function MyRamadhanHome() {
   const [isSpinning, setIsSpinning] = useState(false);
 
   const { hijriDate, hijriDay, ramadhanStatus } = useHijriDate();
-  const { prayerTimes, userCity, fetchPrayerTimes } = usePrayerTimes();
+  const { prayerTimes, userCity, serverClock, fetchPrayerTimes } = usePrayerTimes();
   const { taskProgress, fetchTrackerSummary } = useTrackerSummary(user, true);
   const { notifications, hasUnreadNotif, markAsRead } = useNotifications(
     mounted,
@@ -62,6 +62,7 @@ export default function MyRamadhanHome() {
     prayerTimes,
     currentTime,
     ramadhanStatus,
+    serverClock,
   );
 
   const hero = useHeroMode(prayerTimes, currentTime);

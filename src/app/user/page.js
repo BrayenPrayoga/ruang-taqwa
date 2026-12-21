@@ -27,6 +27,7 @@ import DrawerDonasi from '@/components/User/Drawer/DrawerDonasi';
 import DrawerSyncDevice from '@/components/User/Drawer/DrawerSyncDevice';
 import DrawerGithub from '@/components/User/Drawer/DrawerGithub';
 import DrawerTelegram from '@/components/User/Drawer/DrawerTelegram';
+import NotificationDeviceButton, { updateNotificationDevice } from '@/components/NotificationDevice';
 
 const DRAWERS = {
   EDIT_PROFIL: 'edit_profil',
@@ -238,6 +239,7 @@ export default function UserProfile() {
         linkCode: telegramLinkCode,
         connected: true,
       };
+      await updateNotificationDevice(user?.location || 'Jakarta', { telegramCode: telegramLinkCode });
       await featureStorage.setItem('telegram_config', config);
       sessionStorage.removeItem('telegram_pending_code');
       setTelegramChatId(config.chatId);
@@ -271,6 +273,7 @@ export default function UserProfile() {
   };
 
   const handleDisconnectTelegram = async () => {
+    await updateNotificationDevice(user?.location || 'Jakarta', { disconnectTelegram: true });
     await featureStorage.removeItem('telegram_config');
     setTelegramChatId('');
     setTelegramUsername('');
@@ -327,6 +330,18 @@ export default function UserProfile() {
       if (error || data.session) return;
     }
     if (!user?.isGuest) return;
+    try {
+      const response = await fetch('/api/notifications/device', { method: 'DELETE' });
+      if (!response.ok) throw new Error('Pendaftaran notifikasi belum dapat dihapus.');
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration('/');
+        const worker = registration?.active || registration?.waiting || registration?.installing;
+        if (worker && new URL(worker.scriptURL).pathname === '/notification-sw.js') {
+          const subscription = await registration.pushManager.getSubscription();
+          if (subscription) await subscription.unsubscribe();
+        }
+      }
+    } catch (error) { alert(error.message || 'Reset belum berhasil. Coba lagi.'); return; }
     await localforage.clear();
     window.location.href = '/';
   };
@@ -404,6 +419,7 @@ export default function UserProfile() {
 
         <div className='flex flex-col md:grid md:grid-cols-2 gap-6 items-start'>
           <div className='space-y-6 w-full order-1'>
+            <NotificationDeviceButton city={user.location || 'Jakarta'} />
             <PreferensiMenuSection
               isGuest={user.isGuest}
               theme={theme}

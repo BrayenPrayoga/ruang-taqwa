@@ -1,34 +1,15 @@
 'use client';
 import { useState, useEffect } from 'react';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import localforage from '@/lib/featureStorage';
 import { getNotificationForDay } from '@/data/notificationsData';
 
-const TELEGRAM_PRAYER_GRACE_MINUTES = 20;
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
-const isTelegramForwardable = (notif, now, currentHijriDay) => {
-  if (!notif?.scheduledAt) {
-    const notifDay =
-      typeof notif?.day === 'number' && !Number.isNaN(notif.day)
-        ? notif.day
-        : null;
-
-    // Notifikasi statis hanya dikirim untuk hari ini (bukan hari-hari lampau).
-    if (notifDay === null) return true;
-    return notifDay === currentHijriDay;
-  }
-
-  const scheduledAt = notif?.scheduledAt;
-  if (!scheduledAt) return false;
-
-  const scheduledMoment = dayjs(scheduledAt);
-  if (!scheduledMoment.isValid()) return false;
-
-  // Lewat lebih dari grace window dianggap notifikasi terlewat -> jangan kirim.
-  return now.isBefore(
-    scheduledMoment.add(TELEGRAM_PRAYER_GRACE_MINUTES, 'minute'),
-  );
-};
+const serverNow = (clock) => clock ? dayjs(clock.serverTime).add(performance.now() - clock.receivedAt, 'millisecond') : null;
 
 /**
  * useNotifications - menyusun daftar notifikasi gabungan:
@@ -42,7 +23,7 @@ const isTelegramForwardable = (notif, now, currentHijriDay) => {
  *
  * @returns {{ notifications: array, hasUnreadNotif: boolean, markAsRead: Function }}
  */
-const useNotifications = (mounted, hijriDay, prayerTimes, currentTime, ramadhanStatus) => {
+const useNotifications = (mounted, hijriDay, prayerTimes, currentTime, ramadhanStatus, serverClock) => {
   const [notifications, setNotifications] = useState([]);
   const [hasUnreadNotif, setHasUnreadNotif] = useState(false);
 
@@ -53,7 +34,8 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime, ramadhanS
     const baseNotifs = ramadhanStatus === 'active' || ramadhanStatus === 'before' ? getNotificationForDay(dayNum) : [];
     let dynamicNotifs = [];
 
-    if (prayerTimes) {
+    if (prayerTimes && serverClock) {
+      const now = serverNow(serverClock);
       const prayers = [
         { key: 'Subuh', label: 'Subuh' },
         { key: 'Dzuhur', label: 'Dzuhur' },
@@ -66,24 +48,25 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime, ramadhanS
         const timeStr = prayerTimes[p.key];
         if (!timeStr) return;
 
-        const [h, m] = timeStr.split(':').map(Number);
-        const prayerMoment = dayjs().hour(h).minute(m).second(0);
+        if (!/^\d{2}:\d{2}$/.test(timeStr)) return;
+        const prayerMoment = dayjs.tz(`${serverClock.currentDate} ${timeStr}`, serverClock.timeZone);
 
-        if (currentTime.isAfter(prayerMoment)) {
+        if (!now.isBefore(prayerMoment)) {
           dynamicNotifs.push({
-            id: `prayer_${p.key}_${dayjs().format('YYYYMMDD')}`,
+            id: `prayer_${p.key}_${serverClock.currentDate.replaceAll('-', '')}`,
             day: dayNum,
             title: `Waktu ${p.label} Telah Tiba!`,
             message: `Udah masuk waktu ${p.label} nih! Jangan lupa sholat ya, dan catat di Tracker.`,
             type: 'prayer',
             scheduledAt: prayerMoment.toISOString(),
+            timeZone: serverClock.timeZone,
           });
         }
       });
     }
 
     setNotifications([...dynamicNotifs.reverse(), ...baseNotifs]);
-  }, [mounted, prayerTimes, currentTime.hour(), currentTime.minute(), hijriDay, ramadhanStatus]);
+  }, [mounted, prayerTimes, serverClock, currentTime.hour(), currentTime.minute(), hijriDay, ramadhanStatus]);
 
   // Cek apakah ada notif baru yang belum dibaca
   useEffect(() => {
@@ -98,59 +81,6 @@ const useNotifications = (mounted, hijriDay, prayerTimes, currentTime, ramadhanS
 
     checkUnread();
   }, [notifications]);
-
-  // Auto-forward notifikasi ke Telegram jika user sudah connect
-  useEffect(() => {
-    const forwardToTelegram = async () => {
-      if (!mounted || notifications.length === 0) return;
-
-      const config = (await localforage.getItem('telegram_config')) || {};
-      if (!config?.connected || !config?.chatId) return;
-
-      const sentIds =
-        (await localforage.getItem('telegram_sent_notifications')) || [];
-      const sentSet = new Set(sentIds);
-      const now = dayjs();
-      const currentHijriDayNum = Number.isNaN(Number(hijriDay))
-        ? 0
-        : Number(hijriDay);
-
-      for (const notif of notifications) {
-        const notifId = notif?.id?.toString();
-        if (!notifId || sentSet.has(notifId)) continue;
-
-        if (!isTelegramForwardable(notif, now, currentHijriDayNum)) {
-          continue;
-        }
-
-        try {
-          const res = await fetch('/api/telegram/forward', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chatId: config.chatId,
-              title: notif.title,
-              message: notif.message,
-            }),
-          });
-
-          const data = await res.json();
-          if (!res.ok || !data?.ok) continue;
-
-          sentSet.add(notifId);
-        } catch {
-          // silent fail: notifikasi aplikasi tetap berjalan walau telegram gagal
-        }
-      }
-
-      await localforage.setItem(
-        'telegram_sent_notifications',
-        Array.from(sentSet),
-      );
-    };
-
-    forwardToTelegram();
-  }, [mounted, notifications, hijriDay]);
 
   const markAsRead = async () => {
     setHasUnreadNotif(false);

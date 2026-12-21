@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getSupabaseBrowser } from '@/lib/supabase/client';
 
-export const DEFAULT_RAMADHAN = { start_date: '2026-02-19', total_days: 30, hijri_year: '1447' };
+export const DEFAULT_RAMADHAN = { start_date: '2026-02-19', total_days: 30, hijri_year: '1447', daily_notification_time: '07:00' };
 
 export default function useRamadhanSettings() {
   const [settings, setSettings] = useState(DEFAULT_RAMADHAN);

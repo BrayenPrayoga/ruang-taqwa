@@ -106,11 +106,11 @@ export default function ScheduleDrawer({ isOpen, onClose, onUpdate }) {
     setTodaySchedule(null);
     setUpcomingSchedules([]);
     try {
-      const res = await fetch(`/api/schedule?city=${encodeURIComponent(city)}&date=${dayjs().format('YYYY-MM-DD')}`);
+      const res = await fetch(`/api/schedule?city=${encodeURIComponent(city)}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('Jadwal tidak tersedia');
       const data = await res.json();
       if (requestId !== scheduleRequest.current) return;
-      const now = dayjs();
+      const now = dayjs(data.currentDate);
 
       const todayData = data?.schedule?.find((item) =>
         dayjs(item.isoDate).isSame(now, 'day'),
