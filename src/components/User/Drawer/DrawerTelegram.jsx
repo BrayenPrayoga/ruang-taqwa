@@ -23,6 +23,7 @@ const DrawerTelegram = ({
   isBusy,
   chatId,
   username,
+  linkCode,
 }) => {
   const [alertMsg, setAlertMsg] = useState(null);
   const [testing, setTesting] = useState(false);
@@ -105,6 +106,12 @@ const DrawerTelegram = ({
           3. Kembali ke app lalu klik <strong>Cek Status</strong>
         </p>
       </div>
+
+      {!isConnected && linkCode && <div className='rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:bg-slate-800 dark:text-sky-200'>
+        <p>Jika Telegram Web hanya mengirim Start tanpa kode, salin dan kirim perintah berikut ke bot. Kode berlaku 10 menit dan hanya untukmu.</p>
+        <code className='mt-2 block select-all break-all rounded-lg bg-white p-2 dark:bg-slate-900'>/start {linkCode}</code>
+        <button type='button' onClick={async () => { try { await navigator.clipboard.writeText(`/start ${linkCode}`); setAlertMsg({ type: 'success', text: 'Perintah disalin. Kirim ke bot Telegram.' }); } catch { setAlertMsg({ type: 'error', text: 'Tidak bisa menyalin otomatis. Pilih dan salin perintah di atas.' }); } }} className='mt-2 font-bold underline'>Salin perintah</button>
+      </div>}
 
       {isConnected && (
         <div className='p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30'>

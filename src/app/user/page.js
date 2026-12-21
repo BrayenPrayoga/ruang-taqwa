@@ -65,6 +65,11 @@ export default function UserProfile() {
   const [telegramLinkCode, setTelegramLinkCode] = useState('');
   const [isTelegramBusy, setIsTelegramBusy] = useState(false);
 
+  useEffect(() => {
+    const pendingCode = sessionStorage.getItem('telegram_pending_code');
+    if (pendingCode) setTelegramLinkCode(pendingCode);
+  }, []);
+
   const resizeImageToDataUrl = (file, maxSize = 512, quality = 0.82) =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -105,7 +110,6 @@ export default function UserProfile() {
       const config = (await featureStorage.getItem('telegram_config')) || {};
       setTelegramChatId(config.chatId || '');
       setTelegramUsername(config.username || '');
-      setTelegramLinkCode(config.linkCode || '');
     };
 
     if (user) {
@@ -183,10 +187,8 @@ export default function UserProfile() {
   const handleStartTelegramConnect = async () => {
     setIsTelegramBusy(true);
     try {
-      const code =
-        (typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `link_${Date.now()}`) + '';
+      if (!crypto?.randomUUID) throw new Error('Browser tidak mendukung koneksi aman. Gunakan HTTPS dan browser terbaru.');
+      const code = crypto.randomUUID();
       const res = await fetch(
         `/api/telegram/connect/init?code=${encodeURIComponent(code)}`,
       );
@@ -195,6 +197,7 @@ export default function UserProfile() {
         throw new Error(data?.error || 'Gagal memulai koneksi Telegram.');
       }
       setTelegramLinkCode(code);
+      sessionStorage.setItem('telegram_pending_code', code);
       window.open(data.connectUrl, '_blank');
       return { ok: true };
     } catch (error) {
@@ -232,6 +235,7 @@ export default function UserProfile() {
         connected: true,
       };
       await featureStorage.setItem('telegram_config', config);
+      sessionStorage.removeItem('telegram_pending_code');
       setTelegramChatId(config.chatId);
       setTelegramUsername(config.username);
       return { ok: true };
@@ -267,6 +271,7 @@ export default function UserProfile() {
     setTelegramChatId('');
     setTelegramUsername('');
     setTelegramLinkCode('');
+    sessionStorage.removeItem('telegram_pending_code');
   };
 
   // Function untuk mengekspor data lokal menjadi file JSON
@@ -469,6 +474,7 @@ export default function UserProfile() {
         onDisconnect={handleDisconnectTelegram}
         isBusy={isTelegramBusy}
         isConnected={Boolean(telegramChatId.trim())}
+        linkCode={telegramLinkCode}
         chatId={telegramChatId}
         username={telegramUsername}
       />

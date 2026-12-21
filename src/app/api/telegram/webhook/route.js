@@ -4,15 +4,15 @@ import { saveTelegramLink } from '@/lib/telegramLinkStore';
 export async function POST(request) {
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
-    if (!token) {
-      return NextResponse.json({ ok: false }, { status: 200 });
-    }
+    const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
+    if (!token || !secret) return NextResponse.json({ ok: false }, { status: 503 });
+    if (request.headers.get('x-telegram-bot-api-secret-token') !== secret) return NextResponse.json({ ok: false }, { status: 401 });
 
     const update = await request.json();
     const msg = update?.message || update?.channel_post;
     const text = msg?.text?.trim();
 
-    if (!text || !text.startsWith('/start')) {
+    if (!text || !/^\/start(?:@\w+)?(?:\s|$)/.test(text) || msg?.chat?.type !== 'private') {
       return NextResponse.json({ ok: true }, { status: 200 });
     }
 
@@ -20,9 +20,7 @@ export async function POST(request) {
     const chatId = msg?.chat?.id;
     const username = msg?.from?.username || msg?.chat?.username || '';
 
-    if (code && chatId) {
-      saveTelegramLink(code, { chatId: String(chatId), username });
-    }
+    const linked = code && chatId ? await saveTelegramLink(code, { chatId, username }) : false;
 
     if (chatId) {
       await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -30,17 +28,16 @@ export async function POST(request) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: `🤝Sambungan Telah Terjalin
-Dengan izin Allah, koneksi awal sudah berhasil diterima.
-Silakan kembali ke aplikasi MyRamadhan, lalu pilih "Cek Status" untuk memastikan semuanya berjalan lancar.`,
+          text: linked ? 'Kode koneksi diterima. Kembali ke Ruang Taqwa dan pilih Cek Status untuk menyelesaikan koneksi.' : 'Kode koneksi tidak ditemukan atau sudah kedaluwarsa. Kembali ke Ruang Taqwa, klik Hubungkan Otomatis, lalu kirim perintah koneksi yang ditampilkan.',
         }),
         cache: 'no-store',
       });
     }
 
     return NextResponse.json({ ok: true }, { status: 200 });
-  } catch {
-    return NextResponse.json({ ok: true }, { status: 200 });
+  } catch (error) {
+    console.error('Telegram webhook gagal:', error.message);
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
 }
 
