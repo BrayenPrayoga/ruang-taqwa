@@ -27,7 +27,8 @@ export default function useUser() {
         const result = await withTimeout(supabase.from('profiles').select('name,city,avatar_url,role').eq('id', authUser.id).maybeSingle());
         if (result.error) throw result.error;
         const profile = result.data;
-        nextUser = { id: authUser.id, email: authUser.email, name: profile?.name || authUser.user_metadata?.full_name || authUser.email?.split('@')[0], avatar: profile?.avatar_url || authUser.user_metadata?.avatar_url || null, location: profile?.city || 'Jakarta', role: profile?.role || 'user', isGuest: false };
+        const providerAvatar = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null;
+        nextUser = { id: authUser.id, email: authUser.email, name: profile?.name || authUser.user_metadata?.full_name || authUser.email?.split('@')[0], avatar: profile?.avatar_url || providerAvatar, avatarFallback: providerAvatar, location: profile?.city || 'Jakarta', role: profile?.role || 'user', isGuest: false };
       } else {
         // Jangan menampilkan profil akun terakhir sebagai profil tamu.
         const localUser = await localforage.getItem('user_profile');

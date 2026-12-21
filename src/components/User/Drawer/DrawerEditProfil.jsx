@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Edit3,
@@ -11,11 +10,11 @@ import {
   Search,
   ChevronDown,
   CheckCircle2,
-  User as UserIcon,
   AlertCircle,
 } from 'lucide-react';
 import DrawerPanel from '@/components/_shared/DrawerPanel';
 import { CITIES } from '@/data/cities';
+import ProfileAvatar from '@/components/User/ProfileAvatar';
 
 const DrawerEditProfil = ({
   open,
@@ -65,19 +64,7 @@ const DrawerEditProfil = ({
       {/* Avatar & tombol upload foto */}
       <div className='flex flex-col items-center mb-6 mt-2'>
         <div className='relative w-24 h-24 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center border-4 border-white dark:border-slate-700 shadow-md overflow-hidden mb-3'>
-          {profileData?.avatar ? (
-            <Image
-              src={profileData.avatar}
-              alt='Avatar'
-              fill
-              className='object-cover'
-            />
-          ) : (
-            <UserIcon
-              size={40}
-              className='text-slate-400 dark:text-slate-500'
-            />
-          )}
+          <ProfileAvatar src={profileData?.avatar} fallbackSrc={profileData?.avatarFallback} size={40} iconClassName='text-slate-400 dark:text-slate-500' />
           {isUploading && (
             <div className='absolute inset-0 bg-black/40 flex items-center justify-center'>
               <Loader2 className='animate-spin text-white' size={24} />

@@ -1,8 +1,9 @@
 ﻿'use client';
 
-import { Bell, User } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import ProfileAvatar from '@/components/User/ProfileAvatar';
 
 const HomeHeader = ({
   user,
@@ -57,19 +58,7 @@ const HomeHeader = ({
           onClick={() => router.push('/user')}
           className='w-11 h-11 md:w-14 md:h-14 lg:w-14 lg:h-14 rounded-full bg-white dark:bg-slate-800 shadow-md border border-slate-100 dark:border-slate-700 flex items-center justify-center text-xl hover:scale-105 transition-transform cursor-pointer overflow-hidden relative'
         >
-          {user?.avatar ? (
-            <Image
-              src={user.avatar}
-              alt='Avatar'
-              fill
-              className='object-cover'
-            />
-          ) : (
-            <User
-              size={20}
-              className='text-[#1e3a8a] dark:text-blue-400 md:w-6 md:h-6 lg:w-6 lg:h-6'
-            />
-          )}
+          <ProfileAvatar src={user?.avatar} fallbackSrc={user?.avatarFallback} size={20} iconClassName='text-[#1e3a8a] dark:text-blue-400 md:w-6 md:h-6 lg:w-6 lg:h-6' />
         </div>
       </div>
     </header>

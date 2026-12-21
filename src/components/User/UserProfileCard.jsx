@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
-import { User, Edit3, ShieldCheck } from 'lucide-react';
+import { Edit3, ShieldCheck } from 'lucide-react';
+import ProfileAvatar from '@/components/User/ProfileAvatar';
 
 const UserProfileCard = ({ user, onEditProfile }) => {
   if (!user) {
@@ -25,16 +25,7 @@ const UserProfileCard = ({ user, onEditProfile }) => {
 
       <div className='flex items-center gap-5 relative z-10'>
         <div className='w-20 h-20 bg-gradient-to-tr from-blue-100 to-indigo-100 dark:from-blue-900/40 dark:to-indigo-900/40 rounded-full flex items-center justify-center text-[#1e3a8a] dark:text-blue-400 shadow-inner shrink-0 relative overflow-hidden border-4 border-white dark:border-slate-800'>
-          {user.avatar ? (
-            <Image
-              src={user.avatar}
-              alt='Profile'
-              fill
-              className='object-cover'
-            />
-          ) : (
-            <User size={32} />
-          )}
+          <ProfileAvatar src={user.avatar} fallbackSrc={user.avatarFallback} />
         </div>
 
         <div className='flex-1 min-w-0'>
