@@ -92,8 +92,16 @@ export default function CloudSync() {
       // Supabase/localForage di dalamnya karena dapat membuat sign-in deadlock.
       setTimeout(() => {
         if (session?.user) enqueue(() => enterAccount(session.user));
-        else if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') enqueue(async () => {
+        else if (event === 'SIGNED_OUT') enqueue(async () => {
           if (activeUser || await localforage.getItem(ACTIVE_USER)) await leaveAccount();
+        });
+        else if (event === 'INITIAL_SESSION') enqueue(async () => {
+          // INITIAL_SESSION null juga dapat terjadi saat refresh gagal karena jaringan.
+          // Pastikan pemeriksaan berhasil sebelum memulihkan data tamu.
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          if (data.session?.user) await enterAccount(data.session.user);
+          else if (activeUser || await localforage.getItem(ACTIVE_USER)) await leaveAccount();
         });
       }, 0);
     });

@@ -348,7 +348,7 @@ export default function UserProfile() {
     try {
       const supabase = getSupabaseBrowser();
       if (supabase) {
-        const { error } = await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
         if (error) throw error;
       }
       // CloudSync mengembalikan snapshot data tamu perangkat setelah SIGNED_OUT.

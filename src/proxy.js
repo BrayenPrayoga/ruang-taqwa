@@ -8,6 +8,13 @@ import { createServerClient } from '@supabase/ssr';
  */
 export async function proxy(request) {
   let response = NextResponse.next({ request });
+  const refreshedCookies = new Map();
+  const refreshHeaders = new Map();
+  const applySessionUpdates = (target) => {
+    refreshedCookies.forEach(({ name, value, options }) => target.cookies.set(name, value, options));
+    refreshHeaders.forEach((value, name) => target.headers.set(name, value));
+    return target;
+  };
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -18,14 +25,13 @@ export async function proxy(request) {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers = {}) {
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value),
         );
-        response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options),
-        );
+        cookiesToSet.forEach((cookie) => refreshedCookies.set(cookie.name, cookie));
+        Object.entries(headers).forEach(([name, value]) => refreshHeaders.set(name, value));
+        response = applySessionUpdates(NextResponse.next({ request }));
       },
     },
   });
@@ -41,7 +47,7 @@ export async function proxy(request) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = '/auth/login';
       loginUrl.searchParams.set('next', pathname);
-      return NextResponse.redirect(loginUrl);
+      return applySessionUpdates(NextResponse.redirect(loginUrl));
     }
 
     const { data: profile } = await supabase
@@ -54,7 +60,7 @@ export async function proxy(request) {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = '/';
       homeUrl.search = '';
-      return NextResponse.redirect(homeUrl);
+      return applySessionUpdates(NextResponse.redirect(homeUrl));
     }
   }
 

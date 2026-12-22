@@ -23,9 +23,10 @@ export default function useTrackerSummary() {
     if (settingsLoading) return;
     setLoading(true);
     try {
-      const trackerData = (await localforage.getItem('ramadhan_tracker')) || {};
-      const customHabits = (await localforage.getItem('custom_habits')) || [];
-      const haidLogs = (await localforage.getItem('haid_logs')) || [];
+      const data = await localforage.getItems(['ramadhan_tracker', 'custom_habits', 'haid_logs']);
+      const trackerData = data.ramadhan_tracker || {};
+      const customHabits = data.custom_habits || [];
+      const haidLogs = data.haid_logs || [];
 
       const today = dayjs();
       const ramadhanStart = dayjs(settings.start_date);

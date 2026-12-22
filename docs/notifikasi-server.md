@@ -25,14 +25,14 @@ Penjadwal mengirim pengingat salat serta doa dan motivasi Ramadan berdasarkan ko
      depends_on:
        - nextjs
      entrypoint: ["/bin/sh", "-c"]
-     command: >
-       while true; do
-         curl -fsS --max-time 55 -X POST
-         -H "Authorization: Bearer $$NOTIFICATION_CRON_SECRET"
-         http://nextjs:3000/api/notifications/run
-         || echo "Gagal menjalankan penjadwal notifikasi";
-         sleep 60;
-       done
+     command:
+       - |
+         while true; do
+           if ! curl -fsS --max-time 55 -X POST -H "Authorization: Bearer $$NOTIFICATION_CRON_SECRET" http://nextjs:3000/api/notifications/run; then
+             echo "Gagal menjalankan penjadwal notifikasi"
+           fi
+           sleep 60
+         done
    ```
 
 5. Jalankan `docker compose --env-file .env.local up -d --build`, lalu periksa `docker compose logs -f notification-scheduler` dan `docker compose logs -f nextjs`. Opsi `--env-file` diperlukan agar Compose meneruskan rahasia cron ke scheduler; service scheduler tidak perlu menerima token Telegram atau service-role key. Jika Dockerfile menjalankan `npm ci`, pastikan `.npmrc` disalin sebelum perintah tersebut. `.npmrc` menggunakan `legacy-peer-deps` karena kombinasi versi Supabase yang sudah ada memiliki ketidakcocokan peer dependency; uji login setelah deploy.

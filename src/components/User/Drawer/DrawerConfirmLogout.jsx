@@ -24,8 +24,8 @@ const DrawerConfirmLogout = ({ open, onClose, onConfirm }) => (
         <LogOut size={32} />
       </div>
       <p className='text-sm text-slate-600 dark:text-slate-300 leading-relaxed px-2'>
-        Apakah Anda yakin ingin keluar dari akun ini? Data ibadah lokal tetap
-        tersimpan di perangkat dan Anda dapat masuk kembali kapan saja.
+        Apakah Anda yakin ingin keluar dari akun ini di perangkat ini? Tindakan
+        ini tidak otomatis mengeluarkan akun dari perangkat lain.
       </p>
       <div className='flex gap-3 w-full mt-6'>
         <button

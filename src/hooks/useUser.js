@@ -9,6 +9,20 @@ const withTimeout = (promise, ms = 8000) => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error('Pemeriksaan akun memakan waktu terlalu lama.')), ms)),
 ]);
 
+// Komponen yang dipasang bersamaan cukup berbagi satu permintaan profil per akun.
+const pendingProfiles = new Map();
+const handledProfileEvents = new WeakSet();
+function loadProfile(db, userId) {
+  if (!pendingProfiles.has(userId)) {
+    const pending = Promise.resolve(db.from('profiles').select('name,city,avatar_url,role').eq('id', userId).maybeSingle());
+    pendingProfiles.set(userId, pending);
+    pending.finally(() => {
+      if (pendingProfiles.get(userId) === pending) pendingProfiles.delete(userId);
+    }).catch(() => {});
+  }
+  return pendingProfiles.get(userId);
+}
+
 export default function useUser() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -24,7 +38,7 @@ export default function useUser() {
       const authUser = sessionResult?.data?.session?.user;
       let nextUser;
       if (authUser) {
-        const result = await withTimeout(supabase.from('profiles').select('name,city,avatar_url,role').eq('id', authUser.id).maybeSingle());
+        const result = await withTimeout(loadProfile(supabase, authUser.id));
         if (result.error) throw result.error;
         const profile = result.data;
         const providerAvatar = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null;
@@ -44,7 +58,13 @@ export default function useUser() {
 
   useEffect(() => {
     loadUser();
-    const handleProfileUpdate = () => loadUser();
+    const handleProfileUpdate = (event) => {
+      if (!handledProfileEvents.has(event)) {
+        handledProfileEvents.add(event);
+        pendingProfiles.clear();
+      }
+      loadUser();
+    };
     window.addEventListener('user_profile_updated', handleProfileUpdate);
     const supabase = getSupabaseBrowser();
     const { data: authListener } = supabase?.auth.onAuthStateChange((event) => {

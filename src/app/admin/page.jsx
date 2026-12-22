@@ -279,7 +279,7 @@ export default function AdminPage() {
   const logout = async () => {
     const client = db();
     if (!client) return;
-    const { error } = await client.auth.signOut();
+    const { error } = await client.auth.signOut({ scope: 'local' });
     if (error) { setNotice(error.message); return; }
     // Full navigation memastikan cookie/session lama tidak dipakai kembali oleh proxy.
     window.location.assign('/');

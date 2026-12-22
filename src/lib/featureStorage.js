@@ -21,6 +21,16 @@ function reportError(error) {
 }
 
 const featureStorage = {
+  async getItems(keys) {
+    try {
+      if (!keys.length) return {};
+      const { db, user } = await context();
+      if (!user) return Object.fromEntries(await Promise.all(keys.map(async (key) => [key, await localforage.getItem(key)])));
+      const { data, error } = await db.from('user_data').select('key,value').eq('user_id', user.id).in('key', keys);
+      if (error) throw error;
+      return Object.fromEntries((data || []).map(({ key, value }) => [key, value]));
+    } catch (error) { throw reportError(error); }
+  },
   async getItem(key) {
     try {
       const { db, user } = await context();
