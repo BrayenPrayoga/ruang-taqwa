@@ -58,7 +58,7 @@ export function getSupabaseAdmin() {
  * Ambil user yang sedang login + profilnya (role) di sisi server.
  * @returns {Promise<{ supabase: any, user: any|null, profile: any|null }>}
  */
-export async function getCurrentUser() {
+export async function getCurrentUser({ includeProfile = true } = {}) {
   const supabase = await getSupabaseServer();
   if (!supabase) return { supabase: null, user: null, profile: null };
 
@@ -66,6 +66,7 @@ export async function getCurrentUser() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { supabase, user: null, profile: null };
+  if (!includeProfile) return { supabase, user, profile: null };
 
   const { data: profile } = await supabase
     .from('profiles')

@@ -134,8 +134,10 @@ export default function useTrackerSummary() {
       fetchTrackerSummary();
     };
     window.addEventListener('user_profile_updated', handleProfileUpdate);
+    window.addEventListener('account_data_restored', handleProfileUpdate);
     return () => {
       window.removeEventListener('user_profile_updated', handleProfileUpdate);
+      window.removeEventListener('account_data_restored', handleProfileUpdate);
     };
   }, [fetchTrackerSummary]);
 

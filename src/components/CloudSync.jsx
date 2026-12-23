@@ -75,7 +75,7 @@ export default function CloudSync() {
       }
       await localforage.setItem(ACTIVE_USER, user.id);
       activeUser = user;
-      window.dispatchEvent(new Event('user_profile_updated'));
+      window.dispatchEvent(new Event('account_data_restored'));
     };
 
     const leaveAccount = async () => {

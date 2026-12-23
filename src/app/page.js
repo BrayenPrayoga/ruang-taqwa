@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -26,9 +27,9 @@ import JurnalCard from '@/components/Home/JurnalCard';
 import RamaTalkCard from '@/components/Home/RamaTalkCard';
 import QuoteCard from '@/components/Home/QuoteCard';
 
-import TrackerDrawer from '@/components/TrackerDrawer';
-import ScheduleDrawer from '@/components/ScheduleDrawer';
-import NotificationDrawer from '@/components/NotificationDrawer';
+const TrackerDrawer = dynamic(() => import('@/components/TrackerDrawer'), { ssr: false });
+const ScheduleDrawer = dynamic(() => import('@/components/ScheduleDrawer'), { ssr: false });
+const NotificationDrawer = dynamic(() => import('@/components/NotificationDrawer'), { ssr: false });
 
 dayjs.locale('id');
 dayjs.extend(relativeTime);
@@ -47,6 +48,12 @@ export default function MyRamadhanHome() {
   const [isTrackerOpen, setIsTrackerOpen] = useState(false);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [openedDrawers, setOpenedDrawers] = useState({ tracker: false, schedule: false, notification: false });
+
+  const openDrawer = (name, setOpen) => {
+    setOpenedDrawers((previous) => ({ ...previous, [name]: true }));
+    setOpen(true);
+  };
 
   const [quoteOfTheDay, setQuoteOfTheDay] = useState(quotesData[0]);
   const cloudQuotes = usePublicContent('quote');
@@ -55,7 +62,7 @@ export default function MyRamadhanHome() {
 
   const { hijriDate, hijriDay, ramadhanStatus } = useHijriDate();
   const { prayerTimes, userCity, serverClock, fetchPrayerTimes } = usePrayerTimes();
-  const { taskProgress, fetchTrackerSummary } = useTrackerSummary(user, true);
+  const { taskProgress, fetchTrackerSummary } = useTrackerSummary();
   const { notifications, hasUnreadNotif, markAsRead } = useNotifications(
     mounted,
     hijriDay,
@@ -84,7 +91,7 @@ export default function MyRamadhanHome() {
    * Membuka laci notifikasi dan menandai semua sebagai telah dibaca
    */
   const handleOpenNotification = () => {
-    setIsNotificationOpen(true);
+    openDrawer('notification', setIsNotificationOpen);
     markAsRead();
   };
 
@@ -100,12 +107,6 @@ export default function MyRamadhanHome() {
   useEffect(() => {
     if (cloudQuotes.length) setQuoteOfTheDay(cloudQuotes[0].data);
   }, [cloudQuotes]);
-
-  useEffect(() => {
-    if (user) {
-      fetchTrackerSummary();
-    }
-  }, [user]);
 
   const dailyTopic =
     cloudKnowledge.find((item) => Number(item.data?.day) === Number(hijriDay))
@@ -136,11 +137,11 @@ export default function MyRamadhanHome() {
             <HeroCard
               hero={hero}
               userCity={userCity}
-              onOpenSchedule={() => setIsScheduleOpen(true)}
+              onOpenSchedule={() => openDrawer('schedule', setIsScheduleOpen)}
             />
             <DailyGoalTracker
               taskProgress={taskProgress}
-              onClick={() => setIsTrackerOpen(true)}
+              onClick={() => openDrawer('tracker', setIsTrackerOpen)}
             />
             <ToolGrid />
           </div>
@@ -160,21 +161,21 @@ export default function MyRamadhanHome() {
       </div>
 
       {/* SECTION: DRAWERS */}
-      <TrackerDrawer
+      {openedDrawers.tracker && <TrackerDrawer
         isOpen={isTrackerOpen}
         onClose={() => setIsTrackerOpen(false)}
         onUpdate={fetchTrackerSummary}
-      />
-      <ScheduleDrawer
+      />}
+      {openedDrawers.schedule && <ScheduleDrawer
         isOpen={isScheduleOpen}
         onClose={() => setIsScheduleOpen(false)}
         onUpdate={fetchPrayerTimes}
-      />
-      <NotificationDrawer
+      />}
+      {openedDrawers.notification && <NotificationDrawer
         isOpen={isNotificationOpen}
         onClose={() => setIsNotificationOpen(false)}
         notifications={notifications}
-      />
+      />}
     </main>
   );
 }

@@ -7,8 +7,10 @@ export async function POST(request) {
   try {
     const db = getSupabaseAdmin();
     if (!db) return NextResponse.json({ error: 'Database server belum dikonfigurasi.' }, { status: 503 });
-    const { user } = await getCurrentUser();
-    const body = await request.json();
+    const [{ user }, body] = await Promise.all([
+      getCurrentUser({ includeProfile: false }),
+      request.json(),
+    ]);
     const city = typeof body.city === 'string' ? body.city.trim() : '';
     if (!city || city.length > 100) return NextResponse.json({ error: 'Kota tidak valid.' }, { status: 400 });
     const cookie = request.cookies.get('rt_notify_device')?.value;
@@ -49,7 +51,7 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   try {
-    const { user } = await getCurrentUser();
+    const { user } = await getCurrentUser({ includeProfile: false });
     if (user) return NextResponse.json({ error: 'Reset hanya tersedia untuk tamu.' }, { status: 403 });
     const deviceId = request.cookies.get('rt_notify_device')?.value;
     if (deviceId) {

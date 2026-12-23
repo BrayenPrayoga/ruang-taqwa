@@ -16,17 +16,19 @@ function setup(sessionResult) {
     keys: async () => [...storage.keys()],
   };
   let onAuthChange;
+  const events = [];
   const supabase = {
     auth: {
       getSession: async () => sessionResult,
       onAuthStateChange: (callback) => { onAuthChange = callback; return { data: { subscription: { unsubscribe() {} } } }; },
     },
+    from: () => ({ select: () => ({ eq: async () => ({ data: [] }) }) }),
   };
   const context = {
     useState: () => [false, () => {}], useEffect: (effect) => effect(), localforage,
     getSupabaseBrowser: () => supabase, isAccountFeatureKey: () => false,
-    window: { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} },
-    Event: class Event {}, setTimeout, console: { error() {} }, Promise,
+    window: { addEventListener() {}, removeEventListener() {}, dispatchEvent(event) { events.push(event.type); } },
+    Event: class Event { constructor(type) { this.type = type; } }, setTimeout, console: { error() {} }, Promise,
   };
   vm.createContext(context);
   const source = fs.readFileSync('src/components/CloudSync.jsx', 'utf8')
@@ -34,7 +36,7 @@ function setup(sessionResult) {
     .replace('export default function CloudSync()', 'function CloudSync()')
     .replace(/  return storageError \? <div[^\n]+\n/, '  return null;\n');
   vm.runInContext(`${source}\nCloudSync();`, context);
-  return { storage, emit: () => onAuthChange('INITIAL_SESSION', null) };
+  return { storage, events, emit: (session = null) => onAuthChange('INITIAL_SESSION', session) };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -55,4 +57,11 @@ test('sesi kosong yang berhasil diperiksa memulihkan data tamu', async () => {
   assert.equal(storage.has('__ruang_taqwa_active_user'), false);
   assert.equal(storage.has('accountData'), false);
   assert.equal(storage.get('guestData'), 'guest');
+});
+
+test('pemulihan data akun memberi tahu tracker tanpa memicu pembaruan profil', async () => {
+  const { events, emit } = setup({ data: { session: { user: { id: 'user-1' } } }, error: null });
+  emit({ user: { id: 'user-1' } });
+  await settle();
+  assert.deepEqual(events, ['account_data_restored']);
 });
